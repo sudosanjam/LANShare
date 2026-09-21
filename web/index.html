@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LANShare — Local Network Sharing</title>
+  <meta name="description" content="Instant, privacy-focused LAN sharing for clipboard, text, images, and files without cloud dependencies.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Fullscreen Drag and Drop Overlay -->
+  <div id="dragOverlay" class="fullscreen-drag-overlay">
+    <div class="fullscreen-drag-content">
+      <h2>DROP FILES / IMAGES HERE</h2>
+      <p>Release anywhere to immediately upload to LANShare</p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <div class="container">
+
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-main">
+        <div class="brand-section">
+          <div class="brand-logo">LS</div>
+          <div>
+            <h1 class="brand-title">LANShare <span class="brand-tag">v1.0</span></h1>
+          </div>
+        </div>
+
+        <div class="header-status-group">
+          <div id="statusBadge" class="status-badge connecting">
+            <div class="status-dot"></div>
+            <span id="statusText">CONNECTING</span>
+          </div>
+
+          <button id="lanUrlBadge" class="url-badge" title="Click to copy LAN URL">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+            <span id="headerLanUrl">127.0.0.1:8080</span>
+          </button>
+
+          <div id="deviceCountBadge" class="device-badge" title="Connected devices on LAN">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            <span id="deviceCountText">1 device</span>
+          </div>
+
+          <div class="header-actions">
+            <button id="btnOpenDevices" class="btn-icon" title="Connected Devices">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </button>
+            <button id="btnOpenSettings" class="btn-icon" title="Settings">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs & Instant Search Bar -->
+    <div class="nav-search-bar">
+      <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="all">ALL</button>
+        <button class="tab-btn" data-tab="clipboard">CLIPBOARD</button>
+        <button class="tab-btn" data-tab="text">TEXT (<span id="tabCountText">0</span>)</button>
+        <button class="tab-btn" data-tab="images">IMAGES (<span id="tabCountImages">0</span>)</button>
+        <button class="tab-btn" data-tab="files">FILES (<span id="tabCountFiles">0</span>)</button>
+        <button class="tab-btn" data-tab="connect">CONNECT</button>
+      </nav>
+
+      <div class="search-box">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Filter text & files...">
+      </div>
+    </div>
+
+    <!-- Dropzone Target -->
+    <div id="dropzone" class="dropzone">
+      <div class="dropzone-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+      </div>
+      <div class="dropzone-text">Drop files or images here, or paste anywhere with Ctrl+V</div>
+      <div class="dropzone-subtext">or click to browse from device</div>
+      <input type="file" id="filePickerInput" multiple style="display: none;">
+    </div>
+
+    <!-- SECTION: Shared Clipboard -->
+    <section id="section-clipboard" class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">SHARED CLIPBOARD</h2>
+        <span id="clipboardTime" class="text-card-meta">Ready</span>
+      </div>
+      <div class="clipboard-card">
+        <textarea id="clipboardInput" class="clipboard-textarea" placeholder="Paste or type text to immediately synchronize to all devices..."></textarea>
+        
+        <div id="clipboardImagePreview" class="clipboard-image-preview" style="display: none;">
+          <img id="clipboardImgTag" src="" alt="Clipboard Image">
+        </div>
+
+        <div class="clipboard-actions">
+          <div class="text-card-btn-group">
+            <button id="btnCopyClipboard" class="btn btn-primary btn-sm">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              COPY CLIPBOARD
+            </button>
+            <button id="btnPasteFromDevice" class="btn btn-secondary btn-sm" title="Paste from this device">
+              PASTE TO SHARE
+            </button>
+          </div>
+          <button id="btnClearClipboard" class="btn btn-danger btn-sm">
+            CLEAR
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: Shared Text Scratchpads -->
+    <section id="section-text" class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">
+          SHARED TEXT <span id="textCountBadge" class="count-badge">0</span>
+        </h2>
+        <button id="btnNewText" class="btn btn-emerald btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          + NEW TEXT
+        </button>
+      </div>
+
+      <div id="textGrid" class="text-grid">
+        <!-- Rendered text cards dynamically appear here -->
+      </div>
+      <div id="textEmpty" class="empty-placeholder" style="display: none;">
+        No text notes yet. Click "+ NEW TEXT" to create your first shared scratchpad note.
+      </div>
+    </section>
+
+    <!-- SECTION: Shared Images -->
+    <section id="section-images" class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">
+          IMAGES <span id="imageCountBadge" class="count-badge">0</span>
+        </h2>
+      </div>
+
+      <div id="imageGrid" class="image-grid">
+        <!-- Rendered image cards dynamically appear here -->
+      </div>
+      <div id="imageEmpty" class="empty-placeholder" style="display: none;">
+        No shared images. Paste a screenshot with Ctrl+V or drop image files.
+      </div>
+    </section>
+
+    <!-- SECTION: Shared Files -->
+    <section id="section-files" class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">
+          FILES <span id="fileCountBadge" class="count-badge">0</span>
+        </h2>
+      </div>
+
+      <div id="fileList" class="file-list">
+        <!-- Rendered file rows dynamically appear here -->
+      </div>
+      <div id="fileEmpty" class="empty-placeholder" style="display: none;">
+        No shared files. Drag and drop any file here to share across your LAN.
+      </div>
+    </section>
+
+    <!-- SECTION: Quick Connect & QR Code -->
+    <section id="section-connect" class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">SCAN TO CONNECT</h2>
+      </div>
+
+      <div class="connect-panel">
+        <div id="qrCodeContainer" class="qr-box"></div>
+
+        <div class="connect-info">
+          <h3 class="connect-heading">Connect other devices on your LAN</h3>
+          <p class="connect-subtext">Scan this QR code with your phone camera or visit the URL below on any device connected to the same Wi-Fi or Ethernet network.</p>
+          
+          <div class="url-chips" id="lanUrlChips">
+            <!-- Rendered IP chips -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div> <!-- /container -->
+
+  <!-- MODAL: Connected Devices -->
+  <div id="devicesModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">CONNECTED PEERS</h3>
+        <button class="btn-icon btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Your Device Name</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="myDeviceNameInput" class="form-input" placeholder="e.g. Gaming-PC, Work-Laptop">
+            <button id="btnSaveDeviceName" class="btn btn-primary btn-sm">SAVE</button>
+          </div>
+        </div>
+        <div style="margin-top: 0.5rem;">
+          <label class="form-label">Active Connections on LAN</label>
+          <div id="connectedDevicesList" style="display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-close-modal">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings -->
+  <div id="settingsModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">SERVER SETTINGS</h3>
+        <button class="btn-icon btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Auto Retention Cleanup (Hours, 0 = Never)</label>
+          <input type="number" id="settingRetention" class="form-input" min="0" max="8760" value="24">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max File Size (MB)</label>
+          <input type="number" id="settingMaxFileSize" class="form-input" min="1" max="102400" value="2048">
+        </div>
+        <div class="form-group">
+          <label class="form-label">UI Theme</label>
+          <select id="settingTheme" class="form-input">
+            <option value="dark">Dark (Cyber Workstation)</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Optional Access PIN (leave empty to disable)</label>
+          <input type="password" id="settingPin" class="form-input" placeholder="PIN for LAN devices">
+        </div>
+
+        <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+          <label class="form-label" style="color: var(--accent-red); font-weight: 700;">DANGER ZONE</label>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem;">Permanently remove all previous shared notes, files, images, and clipboard content.</p>
+          <button id="btnOpenPurgeModal" class="btn btn-danger btn-sm" style="width: 100%;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            CLEAR ALL PREVIOUS DATA
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-close-modal">CANCEL</button>
+        <button id="btnSaveSettings" class="btn btn-primary">SAVE SETTINGS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmation for Clearing Data -->
+  <div id="purgeConfirmModal" class="modal-overlay">
+    <div class="modal-box" style="border-left: 4px solid var(--accent-red);">
+      <div class="modal-header">
+        <h3 class="modal-title" style="color: var(--accent-red); display: flex; align-items: center; gap: 0.5rem;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          CLEAR PREVIOUS DATA?
+        </h3>
+        <button class="btn-icon btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.88rem; color: var(--text-primary);">
+          Are you sure you want to permanently delete previous data from LANShare? <strong>This action cannot be undone.</strong>
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; background: var(--bg-input); padding: 0.75rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-family: var(--font-mono); font-size: 0.82rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="checkbox" id="chkPurgeTexts" checked>
+            <span>Delete all Shared Text scratchpads</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="checkbox" id="chkPurgeFiles" checked>
+            <span>Delete all Uploaded Files & Images</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="checkbox" id="chkPurgeClipboard" checked>
+            <span>Clear Shared Clipboard</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-close-modal">NO, CANCEL</button>
+        <button id="btnConfirmPurge" class="btn btn-danger">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          YES, DELETE DATA
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Lightbox Viewer -->
+  <div id="lightboxModal" class="modal-overlay">
+    <div class="lightbox-content">
+      <img id="lightboxImg" class="lightbox-img" src="" alt="Enlarged preview">
+      <div style="display: flex; gap: 0.5rem;">
+        <button id="btnLightboxCopy" class="btn btn-primary btn-sm">COPY IMAGE</button>
+        <a id="btnLightboxDownload" class="btn btn-secondary btn-sm" href="" download>DOWNLOAD</a>
+        <button class="btn btn-danger btn-sm btn-close-modal">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts: 100% Offline & Bundled Locally -->
+  <script src="js/qrcode.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

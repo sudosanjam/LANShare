@@ -1,0 +1,31 @@
+# Virtual Environments (isolated per Windows installation)
+.venv*/
+venv/
+ENV/
+
+# Python Cache & IDE
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.vscode/
+.idea/
+
+# User Data & SQLite Database (Keep local/private)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.pid
+!data/.gitkeep
+
+# Uploaded Files & Images (Keep local/private)
+storage/files/*
+!storage/files/.gitkeep
+storage/images/*
+!storage/images/.gitkeep
+storage/temp/*
+!storage/temp/.gitkeep
+
+# Operational Logs
+logs/*.log
+!logs/.gitkeep

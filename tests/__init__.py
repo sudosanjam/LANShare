@@ -1,0 +1,3 @@
+"""
+LANShare Test Suite
+"""
