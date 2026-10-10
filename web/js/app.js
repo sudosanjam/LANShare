@@ -49,6 +49,8 @@
     clipboardTime: document.getElementById("clipboardTime"),
     btnCopyClipboard: document.getElementById("btnCopyClipboard"),
     btnPasteFromDevice: document.getElementById("btnPasteFromDevice"),
+    btnPasteImageFromDevice: document.getElementById("btnPasteImageFromDevice"),
+    clipboardImagePicker: document.getElementById("clipboardImagePicker"),
     btnClearClipboard: document.getElementById("btnClearClipboard"),
 
     // Text
@@ -159,27 +161,61 @@
   }
 
   async function copyTextToClipboard(text) {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
         await navigator.clipboard.writeText(text);
-      } else {
-        // Fallback for non-HTTPS local IPs
-        const textArea = document.createElement("textarea");
-        textArea.value = text;
-        textArea.style.position = "fixed";
-        textArea.style.left = "-9999px";
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        document.execCommand("copy");
-        textArea.remove();
+        showToast("Copied to clipboard!", "success");
+        return true;
+      } catch (err) {
+        // Fall back to execCommand if writeText fails
       }
-      showToast("Copied to clipboard!", "success");
-      return true;
+    }
+
+    // Fallback for non-HTTPS local IPs (including Android & iOS mobile browsers)
+    try {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.setAttribute("readonly", "");
+      textArea.style.position = "fixed";
+      textArea.style.top = "0";
+      textArea.style.left = "0";
+      textArea.style.width = "2em";
+      textArea.style.height = "2em";
+      textArea.style.padding = "0";
+      textArea.style.border = "none";
+      textArea.style.outline = "none";
+      textArea.style.boxShadow = "none";
+      textArea.style.background = "transparent";
+      textArea.style.fontSize = "16px";
+      textArea.style.opacity = "0.01";
+      document.body.appendChild(textArea);
+
+      textArea.focus();
+      textArea.select();
+      textArea.setSelectionRange(0, text.length);
+
+      const successful = document.execCommand("copy");
+      document.body.removeChild(textArea);
+
+      if (successful) {
+        showToast("Copied to clipboard!", "success");
+        return true;
+      }
     } catch (err) {
-      showToast("Failed to copy to clipboard", "error");
+      // execCommand failed
+    }
+
+    // Secondary fallback: if direct copy is blocked by the mobile browser on HTTP,
+    // select the text in the active box so user can tap native "Copy" popup
+    if (el.clipboardInput && el.clipboardInput.value === text) {
+      el.clipboardInput.focus();
+      el.clipboardInput.select();
+      showToast("Tap 'Copy' in the selection popup", "info");
       return false;
     }
+
+    showToast("Failed to copy to clipboard", "error");
+    return false;
   }
 
   async function copyImageToClipboard(imageUrl) {
@@ -552,19 +588,120 @@
   }
 
   async function pasteFromDevice() {
-    try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
+    if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+      try {
         const text = await navigator.clipboard.readText();
         if (text) {
           el.clipboardInput.value = text;
           handleClipboardInput();
           showToast("Pasted from device to shared clipboard!", "success");
+          return;
         }
-      } else {
-        showToast("Clipboard reading requires permission or HTTPS", "error");
+      } catch (err) {
+        // Fall through to guide user
       }
+    }
+
+    // Fallback when clipboard read is blocked by browser (HTTP LAN or permission denied)
+    if (el.clipboardInput) {
+      el.clipboardInput.focus();
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile) {
+        showToast("Tap & hold inside the box, then tap 'Paste'", "info");
+      } else {
+        showToast("Browser blocked clipboard read. Press Ctrl+V inside the box.", "info");
+      }
+    }
+  }
+
+  async function uploadAndSetClipboardImage(blobOrFile, mimeType) {
+    try {
+      const ext = (mimeType && mimeType.split("/")[1]) || "png";
+      const filename = blobOrFile.name || `clipboard_image_${Date.now()}.${ext}`;
+      const file = new File([blobOrFile], filename, { type: mimeType || "image/png" });
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("client_id", state.clientId);
+
+      showToast("Uploading clipboard image...", "info");
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Upload failed");
+      }
+
+      const uploaded = await res.json();
+
+      // Update shared clipboard to display this image
+      const clipRes = await fetch("/api/clipboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: "",
+          content_type: "image",
+          image_file_id: uploaded.id,
+          client_id: state.clientId
+        })
+      });
+
+      if (!clipRes.ok) {
+        throw new Error("Failed to set shared clipboard");
+      }
+
+      const data = await clipRes.json();
+      state.clipboard = data;
+      renderClipboard();
+      fetchFiles();
+      showToast("Clipboard image shared to all devices!", "success");
+      return true;
     } catch (err) {
-      showToast("Could not read clipboard. Use Ctrl+V inside the box.", "error");
+      showToast(`Image share failed: ${err.message}`, "error");
+      return false;
+    }
+  }
+
+  async function pasteImageFromDevice() {
+    // 1. Try modern Async Clipboard API to read clipboard image directly
+    if (navigator.clipboard && navigator.clipboard.read) {
+      try {
+        const items = await navigator.clipboard.read();
+        let foundBlob = null;
+        let foundMime = null;
+
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith("image/"));
+          if (imgType) {
+            foundBlob = await item.getType(imgType);
+            foundMime = imgType;
+            break;
+          }
+        }
+
+        if (foundBlob) {
+          await uploadAndSetClipboardImage(foundBlob, foundMime);
+          return;
+        } else {
+          showToast("No image found on your clipboard. Copy a screenshot or image first!", "warning");
+          return;
+        }
+      } catch (err) {
+        console.warn("navigator.clipboard.read unavailable or permission denied:", err);
+      }
+    }
+
+    // 2. Fallback when browser blocks programmatic clipboard read (e.g. mobile HTTP without flags):
+    // Directly trigger Android / device photo picker right to Recent Screenshots / Photos
+    if (el.clipboardImagePicker) {
+      showToast("Select recent screenshot/image to share", "info");
+      el.clipboardImagePicker.click();
+    } else {
+      showToast("Direct clipboard reading requires HTTPS or Chrome flags.", "error");
     }
   }
 
@@ -944,9 +1081,13 @@
           const file = item.getAsFile();
           if (file) {
             e.preventDefault();
-            const filename = file.name || `pasted_image_${Date.now()}.png`;
-            const namedFile = new File([file], filename, { type: file.type });
-            uploadFiles([namedFile]);
+            if (file.type.startsWith("image/")) {
+              uploadAndSetClipboardImage(file, file.type);
+            } else {
+              const filename = file.name || `pasted_file_${Date.now()}`;
+              const namedFile = new File([file], filename, { type: file.type });
+              uploadFiles([namedFile]);
+            }
           }
         }
       }
@@ -1144,9 +1285,45 @@
 
     // Clipboard bindings
     el.clipboardInput.addEventListener("input", handleClipboardInput);
-    el.btnCopyClipboard.onclick = () => copyTextToClipboard(el.clipboardInput.value);
+    el.clipboardInput.addEventListener("paste", async (e) => {
+      const items = (e.clipboardData || window.clipboardData)?.items;
+      if (items) {
+        for (let item of items) {
+          if (item.kind === "file" && item.type.startsWith("image/")) {
+            e.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              await uploadAndSetClipboardImage(file, file.type);
+              return;
+            }
+          }
+        }
+      }
+    });
+
+    el.btnCopyClipboard.onclick = () => {
+      if (state.clipboard.content_type === "image" && state.clipboard.image_file_id) {
+        copyImageToClipboard(`/api/images/${state.clipboard.image_file_id}/preview`);
+      } else {
+        copyTextToClipboard(el.clipboardInput.value);
+      }
+    };
     el.btnClearClipboard.onclick = clearClipboard;
     el.btnPasteFromDevice.onclick = pasteFromDevice;
+
+    if (el.btnPasteImageFromDevice) {
+      el.btnPasteImageFromDevice.onclick = pasteImageFromDevice;
+    }
+
+    if (el.clipboardImagePicker) {
+      el.clipboardImagePicker.onchange = async () => {
+        const file = el.clipboardImagePicker.files && el.clipboardImagePicker.files[0];
+        if (file) {
+          await uploadAndSetClipboardImage(file, file.type);
+        }
+        el.clipboardImagePicker.value = "";
+      };
+    }
 
     // Text bindings
     el.btnNewText.onclick = createNewText;
