@@ -40,7 +40,10 @@ function Get-VenvPython {
 
     foreach ($cand in $candidates) {
         if (Test-Path "$cand") {
-            return "$cand"
+            $test = & "$cand" -c "import sys; print('ok')" 2>$null
+            if ($test -eq "ok") {
+                return "$cand"
+            }
         }
     }
     return $null

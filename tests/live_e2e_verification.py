@@ -128,6 +128,27 @@ async def main():
             assert download_res.content == dummy_content
             print("[OK] File streaming download verified.")
 
+            # Test File Rename & Real-Time Sync & Download verification
+            rename_res = await client.patch(
+                f"/api/files/{file_id}",
+                json={"name": "live_renamed_document", "client_id": "client_A"}
+            )
+            assert rename_res.status_code == 200
+            renamed_data = rename_res.json()
+            assert renamed_data["original_name"] == "live_renamed_document.txt"
+
+            ws_b_rename = json.loads(await ws_b.recv())
+            assert ws_b_rename["type"] == "file_renamed"
+            assert ws_b_rename["data"]["id"] == file_id
+            assert ws_b_rename["data"]["original_name"] == "live_renamed_document.txt"
+            print("[OK] File rename real-time WebSocket sync verified: Client A -> Server -> Client B WebSocket.")
+
+            # Verify download with new name
+            download_renamed_res = await client.get(f"/api/files/{file_id}/download")
+            assert download_renamed_res.status_code == 200
+            assert 'filename="live_renamed_document.txt"' in download_renamed_res.headers.get("content-disposition", "")
+            print("[OK] Renamed file downloaded with updated filename in Content-Disposition.")
+
             # Cleanup
             await client.delete(f"/api/texts/{text_id}")
             await client.delete(f"/api/files/{file_id}")

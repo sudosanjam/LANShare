@@ -166,3 +166,43 @@ def test_image_upload_and_preview():
 
     # Cleanup
     client.delete(f"/api/files/{img_id}")
+
+
+def test_file_and_image_rename_and_download():
+    """Test renaming files/images and verifying that downloads use the renamed filename."""
+    content = b"Renamed file content demonstration"
+    upload_res = client.post(
+        "/api/upload",
+        files={"file": ("original_document.txt", io.BytesIO(content), "text/plain")}
+    )
+    assert upload_res.status_code == 200
+    file_id = upload_res.json()["id"]
+
+    # 1. Rename without specifying extension (should auto-preserve .txt)
+    rename_res = client.patch(f"/api/files/{file_id}", json={"name": "custom_report_name"})
+    assert rename_res.status_code == 200
+    updated_info = rename_res.json()
+    assert updated_info["original_name"] == "custom_report_name.txt"
+
+    # 2. Check metadata endpoint
+    meta_res = client.get(f"/api/files/{file_id}")
+    assert meta_res.status_code == 200
+    assert meta_res.json()["original_name"] == "custom_report_name.txt"
+
+    # 3. Check download endpoint filename in Content-Disposition
+    download_res = client.get(f"/api/files/{file_id}/download")
+    assert download_res.status_code == 200
+    assert download_res.content == content
+    assert 'filename="custom_report_name.txt"' in download_res.headers.get("content-disposition", "")
+
+    # 4. Rename with explicit new extension
+    rename_res2 = client.put(f"/api/files/{file_id}/rename", json={"name": "final_archive.log"})
+    assert rename_res2.status_code == 200
+    assert rename_res2.json()["original_name"] == "final_archive.log"
+
+    # Verify download with second renamed name
+    download_res2 = client.get(f"/api/files/{file_id}/download")
+    assert 'filename="final_archive.log"' in download_res2.headers.get("content-disposition", "")
+
+    # Clean up
+    client.delete(f"/api/files/{file_id}")

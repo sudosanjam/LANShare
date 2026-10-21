@@ -20,7 +20,11 @@
     searchQuery: "",
     isWsConnected: false,
     debounceTimers: {},
-    currentLightboxFileId: null
+    currentLightboxFileId: null,
+    currentRenameFileId: null,
+    currentRenameFileType: "file",
+    currentRenameOriginalName: "",
+    recentlyUploadedIds: new Set()
   };
 
   let ws = null;
@@ -83,6 +87,12 @@
     lightboxImg: document.getElementById("lightboxImg"),
     btnLightboxCopy: document.getElementById("btnLightboxCopy"),
     btnLightboxDownload: document.getElementById("btnLightboxDownload"),
+    btnLightboxRename: document.getElementById("btnLightboxRename"),
+    renameModal: document.getElementById("renameModal"),
+    renameModalTitle: document.getElementById("renameModalTitle"),
+    renameInput: document.getElementById("renameInput"),
+    renameExtensionHint: document.getElementById("renameExtensionHint"),
+    btnConfirmRename: document.getElementById("btnConfirmRename"),
     myDeviceNameInput: document.getElementById("myDeviceNameInput"),
     connectedDevicesList: document.getElementById("connectedDevicesList"),
     btnSaveDeviceName: document.getElementById("btnSaveDeviceName"),
@@ -361,6 +371,15 @@
         fetchFiles();
         break;
 
+      case "file_renamed":
+        updateFileInState(data);
+        renderFilesAndImages();
+        if (state.currentLightboxFileId === data.id) {
+          el.btnLightboxDownload.setAttribute("download", data.original_name);
+        }
+        showToast(`File renamed to "${data.original_name}"`, "info");
+        break;
+
       case "file_deleted":
         removeFileFromState(data.id, data.file_type);
         renderFilesAndImages();
@@ -455,6 +474,18 @@
       state.images = state.images.filter(i => i.id !== id);
     } else {
       state.files = state.files.filter(f => f.id !== id);
+    }
+  }
+
+  function updateFileInState(item) {
+    if (item.file_type === "image") {
+      const idx = state.images.findIndex(i => i.id === item.id);
+      if (idx >= 0) state.images[idx] = item;
+      else state.images.unshift(item);
+    } else {
+      const idx = state.files.findIndex(f => f.id === item.id);
+      if (idx >= 0) state.files[idx] = item;
+      else state.files.unshift(item);
     }
   }
 
@@ -909,7 +940,8 @@
 
     filtered.forEach(img => {
       const card = document.createElement("div");
-      card.className = "image-card";
+      const isNew = state.recentlyUploadedIds.has(img.id);
+      card.className = `image-card ${isNew ? 'just-uploaded' : ''}`;
       const previewUrl = `/api/images/${img.id}/preview`;
       const downloadUrl = `/api/files/${img.id}/download`;
 
@@ -918,17 +950,23 @@
           <img class="image-thumb" src="${previewUrl}" alt="${escapeHtml(img.original_name)}" loading="lazy">
         </div>
         <div class="image-info">
-          <div class="image-filename" title="${escapeHtml(img.original_name)}">${escapeHtml(img.original_name)}</div>
+          <div class="image-filename" title="Click to rename: ${escapeHtml(img.original_name)}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.7; flex-shrink: 0;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(img.original_name)}</span>
+          </div>
           <div class="image-meta">${formatBytes(img.size_bytes)} • ${formatTime(img.created_at)}</div>
           <div class="image-actions">
+            <button class="btn btn-secondary btn-sm btn-rename-img" data-id="${img.id}" title="Rename this image">RENAME</button>
             <button class="btn btn-primary btn-sm btn-copy-img" data-url="${previewUrl}">COPY</button>
-            <a href="${downloadUrl}" download="${escapeHtml(img.original_name)}" class="btn btn-secondary btn-sm">DL</a>
-            <button class="btn btn-danger btn-sm btn-del-img" data-id="${img.id}">✕</button>
+            <a href="${downloadUrl}" download="${escapeHtml(img.original_name)}" class="btn btn-secondary btn-sm" title="Download as ${escapeHtml(img.original_name)}">DL</a>
+            <button class="btn btn-danger btn-sm btn-del-img" data-id="${img.id}" title="Delete image">✕</button>
           </div>
         </div>
       `;
 
-      card.querySelector(".image-thumb-container").onclick = () => openLightbox(img.id, previewUrl, downloadUrl);
+      card.querySelector(".image-thumb-container").onclick = () => openLightbox(img.id, previewUrl, downloadUrl, img.original_name);
+      card.querySelector(".image-filename").onclick = () => openRenameModal(img.id, img.original_name, "image");
+      card.querySelector(".btn-rename-img").onclick = () => openRenameModal(img.id, img.original_name, "image");
       card.querySelector(".btn-copy-img").onclick = () => copyImageToClipboard(previewUrl);
       card.querySelector(".btn-del-img").onclick = () => deleteFile(img.id);
 
@@ -952,7 +990,8 @@
 
     filtered.forEach(file => {
       const row = document.createElement("div");
-      row.className = "file-row";
+      const isNew = state.recentlyUploadedIds.has(file.id);
+      row.className = `file-row ${isNew ? 'just-uploaded' : ''}`;
       const ext = file.original_name.split('.').pop().substring(0, 4).toUpperCase();
       const downloadUrl = `/api/files/${file.id}/download`;
 
@@ -960,21 +999,30 @@
         <div class="file-details">
           <div class="file-icon">${escapeHtml(ext)}</div>
           <div class="file-name-meta">
-            <div class="file-name" title="${escapeHtml(file.original_name)}">${escapeHtml(file.original_name)}</div>
+            <div class="file-name" title="Click to rename: ${escapeHtml(file.original_name)}">
+              <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(file.original_name)}</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.7; flex-shrink: 0;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            </div>
             <div class="file-meta">${formatBytes(file.size_bytes)} • ${formatTime(file.created_at)}</div>
           </div>
         </div>
         <div class="file-row-actions">
-          <a href="${downloadUrl}" download="${escapeHtml(file.original_name)}" class="btn btn-primary btn-sm">
+          <button class="btn btn-secondary btn-sm btn-rename-file" data-id="${file.id}" title="Rename this file">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            RENAME
+          </button>
+          <a href="${downloadUrl}" download="${escapeHtml(file.original_name)}" class="btn btn-primary btn-sm" title="Download as ${escapeHtml(file.original_name)}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             DOWNLOAD
           </a>
-          <button class="btn btn-danger btn-sm btn-del-file" data-id="${file.id}">
+          <button class="btn btn-danger btn-sm btn-del-file" data-id="${file.id}" title="Delete file">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
       `;
 
+      row.querySelector(".file-name").onclick = () => openRenameModal(file.id, file.original_name, "file");
+      row.querySelector(".btn-rename-file").onclick = () => openRenameModal(file.id, file.original_name, "file");
       row.querySelector(".btn-del-file").onclick = () => deleteFile(file.id);
       el.fileList.appendChild(row);
     });
@@ -1019,6 +1067,8 @@
         }
 
         const uploaded = await res.json();
+        state.recentlyUploadedIds.add(uploaded.id);
+        setTimeout(() => state.recentlyUploadedIds.delete(uploaded.id), 5000);
         showToast(`Uploaded ${uploaded.original_name}`, "success");
       } catch (err) {
         showToast(`Upload failed: ${err.message}`, "error");
@@ -1156,11 +1206,83 @@
   // Modals & Lightbox
   // ==========================================
 
-  function openLightbox(fileId, previewUrl, downloadUrl) {
+  function openLightbox(fileId, previewUrl, downloadUrl, originalName) {
     state.currentLightboxFileId = fileId;
     el.lightboxImg.src = previewUrl;
     el.btnLightboxDownload.href = downloadUrl;
+    el.btnLightboxDownload.setAttribute("download", originalName || "");
     el.lightboxModal.classList.add("active");
+  }
+
+  function openRenameModal(fileId, currentName, fileType) {
+    state.currentRenameFileId = fileId;
+    state.currentRenameFileType = fileType;
+    state.currentRenameOriginalName = currentName;
+
+    el.renameModalTitle.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+      <span>RENAME ${fileType.toUpperCase()}</span>
+    `;
+
+    const ext = currentName.includes(".") ? "." + currentName.split(".").pop() : "";
+    el.renameExtensionHint.textContent = ext 
+      ? `Original extension (${ext}) will be preserved automatically if not typed.` 
+      : "Enter a filename.";
+
+    el.renameInput.value = currentName;
+    el.renameModal.classList.add("active");
+
+    setTimeout(() => {
+      el.renameInput.focus();
+      const dotIdx = currentName.lastIndexOf(".");
+      if (dotIdx > 0) {
+        el.renameInput.setSelectionRange(0, dotIdx);
+      } else {
+        el.renameInput.select();
+      }
+    }, 60);
+  }
+
+  async function submitRename() {
+    const fileId = state.currentRenameFileId;
+    if (!fileId) return;
+
+    const newName = el.renameInput.value.trim();
+    if (!newName) {
+      showToast("Please enter a valid filename", "error");
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/files/${fileId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newName,
+          client_id: state.clientId
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Rename failed");
+      }
+
+      const updated = await res.json();
+      updateFileInState(updated);
+      renderFilesAndImages();
+
+      // If Lightbox is open for this file, update its download link
+      if (state.currentLightboxFileId === fileId) {
+        el.btnLightboxDownload.href = `/api/files/${fileId}/download`;
+        el.btnLightboxDownload.setAttribute("download", updated.original_name);
+      }
+
+      el.renameModal.classList.remove("active");
+      showToast(`Renamed to "${updated.original_name}"`, "success");
+    } catch (err) {
+      showToast(`Rename failed: ${err.message}`, "error");
+    }
   }
 
   function setupModals() {
@@ -1266,6 +1388,34 @@
         copyImageToClipboard(`/api/images/${state.currentLightboxFileId}/preview`);
       }
     };
+
+    // Lightbox rename
+    if (el.btnLightboxRename) {
+      el.btnLightboxRename.onclick = () => {
+        if (state.currentLightboxFileId) {
+          const img = state.images.find(i => i.id === state.currentLightboxFileId);
+          if (img) {
+            openRenameModal(img.id, img.original_name, "image");
+          }
+        }
+      };
+    }
+
+    // Rename confirmation
+    if (el.btnConfirmRename) {
+      el.btnConfirmRename.onclick = submitRename;
+    }
+
+    if (el.renameInput) {
+      el.renameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitRename();
+        } else if (e.key === "Escape") {
+          el.renameModal.classList.remove("active");
+        }
+      });
+    }
   }
 
   function escapeHtml(str) {

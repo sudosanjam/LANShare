@@ -638,6 +638,15 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.image-filename:hover {
+  color: var(--accent-cyan);
 }
 
 .image-meta {
@@ -652,6 +661,7 @@ body {
   justify-content: space-between;
   gap: 0.35rem;
   margin-top: 0.35rem;
+  flex-wrap: wrap;
 }
 
 /* Files List */
@@ -715,6 +725,15 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.file-name:hover {
+  color: var(--accent-cyan);
 }
 
 .file-meta {
@@ -728,6 +747,25 @@ body {
   align-items: center;
   gap: 0.4rem;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.btn-rename-file, .btn-rename-img {
+  font-size: 0.72rem;
+  padding: 0.28rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@keyframes upload-pulse {
+  0% { border-color: var(--accent-cyan); box-shadow: 0 0 16px var(--accent-cyan-glow); }
+  50% { border-color: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan-glow); }
+  100% { border-color: var(--border-color); }
+}
+
+.just-uploaded {
+  animation: upload-pulse 3.5s ease forwards;
 }
 
 /* Drag and Drop Zone */

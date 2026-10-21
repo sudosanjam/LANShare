@@ -8,7 +8,7 @@
     8888,
     9090
   ],
-  "auto_open_browser": false,
+  "auto_open_browser": true,
   "max_file_size_mb": 4096,
   "retention_hours": 24,
   "theme": "dark",

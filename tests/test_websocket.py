@@ -50,3 +50,36 @@ def test_websocket_broadcast_on_text_create():
         assert event["type"] == "text_created"
         assert event["data"]["title"] == "Broadcast Test"
         assert event["data"]["content"] == "Real-time sync payload"
+
+
+def test_websocket_broadcast_on_file_rename():
+    """Test that renaming a file broadcasts 'file_renamed' event to connected peers."""
+    import io
+    ensure_directories()
+    init_db()
+
+    # Upload test file first
+    upload_res = client.post(
+        "/api/upload",
+        files={"file": ("photo_before.jpg", io.BytesIO(b"dummy image data"), "image/jpeg")}
+    )
+    assert upload_res.status_code == 200
+    file_id = upload_res.json()["id"]
+
+    with client.websocket_connect("/ws?client_id=peer_listener&device_name=Peer-Phone") as ws:
+        _ = ws.receive_json()  # Consume connection_established
+
+        # Rename file from desktop client
+        client.patch(f"/api/files/{file_id}", json={
+            "name": "photo_after",
+            "client_id": "desktop_client"
+        })
+
+        # Peer receives file_renamed event
+        event = ws.receive_json()
+        assert event["type"] == "file_renamed"
+        assert event["data"]["id"] == file_id
+        assert event["data"]["original_name"] == "photo_after.jpg"
+
+    client.delete(f"/api/files/{file_id}")
+

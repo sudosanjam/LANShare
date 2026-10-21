@@ -63,6 +63,26 @@ def sanitize_filename(filename: str) -> str:
     return basename
 
 
+def sanitize_rename(new_name: str, existing_name: str) -> str:
+    """
+    Sanitize a new filename during rename.
+    If the user did not include an extension in new_name, preserve existing_name's extension.
+    Ensures safe characters, lengths, and handles Windows reserved names.
+    """
+    cleaned = new_name.strip()
+    if not cleaned:
+        return existing_name
+        
+    existing_ext = Path(existing_name).suffix
+    new_ext = Path(cleaned).suffix
+    
+    # If no extension was provided in the new name, preserve original extension
+    if not new_ext and existing_ext:
+        cleaned = f"{cleaned}{existing_ext}"
+        
+    return sanitize_filename(cleaned)
+
+
 def is_image(filename: str, content_type: Optional[str] = None) -> bool:
     """Determine if a file is an image based on extension or MIME type."""
     ext = Path(filename).suffix.lower()

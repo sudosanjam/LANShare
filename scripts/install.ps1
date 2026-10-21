@@ -2,8 +2,9 @@
 .SYNOPSIS
     LANShare Installation & Setup Script.
 .DESCRIPTION
-    Sets up a project-local Python virtual environment, installs dependencies,
-    initializes directories and configuration, and supports multi-boot Windows installations.
+    True one-click installer: detects or automatically installs Python on fresh Windows,
+    sets up a project-local virtual environment, installs dependencies,
+    initializes directories and configuration, and configures Windows Firewall.
 #>
 
 [CmdletBinding()]
@@ -21,39 +22,136 @@ Write-Host "                 LANShare Setup & Installer                 " -Foreg
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "Project Root: $ProjectRoot"
 
-# 1. Locate Python 3
-Write-Host "`n[1/5] Checking Python installation..." -ForegroundColor Yellow
-$PythonCmd = $null
-
-if (Get-Command "py" -ErrorAction SilentlyContinue) {
-    $pyVer = & py -3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-    if ($pyVer) {
-        $PythonCmd = "py -3"
-        Write-Host "Found Python launcher (py -3): Version $pyVer" -ForegroundColor Green
+# Helper: Test and find an operational Python executable
+function Find-PythonExecutable {
+    # 1. Try py -3 launcher
+    if (Get-Command "py" -ErrorAction SilentlyContinue) {
+        $test = & py -3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+        if ($test) {
+            return @{ Cmd = "py -3"; Version = $test; Exe = (Get-Command "py").Source; IsLauncher = $true }
+        }
     }
+
+    # 2. Try python command in PATH (confirm it's not the Windows Store 0-byte stub)
+    if (Get-Command "python" -ErrorAction SilentlyContinue) {
+        $test = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+        if ($test) {
+            return @{ Cmd = "python"; Version = $test; Exe = (Get-Command "python").Source; IsLauncher = $false }
+        }
+    }
+
+    # 3. Search standard Windows installation locations
+    $searchLocations = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python310\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python39\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python38\python.exe",
+        "$env:ProgramFiles\Python313\python.exe",
+        "$env:ProgramFiles\Python312\python.exe",
+        "$env:ProgramFiles\Python311\python.exe",
+        "$env:ProgramFiles\Python310\python.exe",
+        "$env:ProgramFiles\Python39\python.exe",
+        "$env:ProgramFiles\Python38\python.exe",
+        "${env:ProgramFiles(x86)}\Python311\python.exe",
+        "${env:ProgramFiles(x86)}\Python310\python.exe",
+        "$env:SystemDrive\Python311\python.exe",
+        "$env:SystemDrive\Python310\python.exe"
+    )
+
+    foreach ($loc in $searchLocations) {
+        if ($loc -and (Test-Path "$loc")) {
+            $test = & "$loc" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+            if ($test) {
+                return @{ Cmd = "`"$loc`""; Version = $test; Exe = $loc; IsLauncher = $false }
+            }
+        }
+    }
+
+    return $null
 }
 
-if (-not $PythonCmd -and (Get-Command "python" -ErrorAction SilentlyContinue)) {
-    $pyVer = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-    if ($pyVer) {
-        $PythonCmd = "python"
-        Write-Host "Found Python executable: Version $pyVer" -ForegroundColor Green
-    }
+# Helper: Refresh PATH environment variable in the current process from Registry
+function Refresh-ProcessPath {
+    $userPath = [Environment]::GetEnvironmentVariable("Path", [EnvironmentVariableTarget]::User)
+    $machinePath = [Environment]::GetEnvironmentVariable("Path", [EnvironmentVariableTarget]::Machine)
+    $env:Path = "$userPath;$machinePath"
 }
 
-if (-not $PythonCmd) {
-    Write-Host "`n[ERROR] Python 3 was not found in PATH." -ForegroundColor Red
+# 1. Locate or Auto-Install Python 3
+Write-Host "`n[1/6] Checking Python installation..." -ForegroundColor Yellow
+$pyInfo = Find-PythonExecutable
+
+if (-not $pyInfo) {
+    Write-Host "`n[!] Python 3 was not detected on this system." -ForegroundColor Yellow
+    Write-Host "Setting up Python automatically for a seamless one-click experience..." -ForegroundColor Cyan
+
+    $installedSuccessfully = $false
+
+    # Method A: Try winget (built into modern Windows 10 & Windows 11)
+    if (Get-Command "winget" -ErrorAction SilentlyContinue) {
+        Write-Host "Installing Python 3.11 via Windows Package Manager (winget)..." -ForegroundColor Cyan
+        try {
+            $wProc = Start-Process -FilePath "winget" `
+                                   -ArgumentList "install --id Python.Python.3.11 -e --silent --accept-package-agreements --accept-source-agreements --scope currentuser" `
+                                   -Wait -PassThru -NoNewWindow
+            if ($wProc.ExitCode -eq 0) {
+                $installedSuccessfully = $true
+            }
+        } catch {
+            Write-Host "Winget encounter an issue: $_" -ForegroundColor Gray
+        }
+    }
+
+    # Method B: Direct official python.org download if winget not available or unsuccessful
+    if (-not $installedSuccessfully) {
+        Write-Host "Downloading official Python 3.11 installer from python.org..." -ForegroundColor Cyan
+        $is64 = [Environment]::Is64BitOperatingSystem
+        $installerUrl = if ($is64) {
+            "https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe"
+        } else {
+            "https://www.python.org/ftp/python/3.11.9/python-3.11.9.exe"
+        }
+
+        $tempInstaller = Join-Path $env:TEMP "python-3.11.9-installer.exe"
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+            Invoke-WebRequest -Uri $installerUrl -OutFile $tempInstaller -UseBasicParsing
+            Write-Host "Running silent Python installation..." -ForegroundColor Cyan
+            $iProc = Start-Process -FilePath $tempInstaller `
+                                   -ArgumentList "/quiet InstallAllUsers=0 PrependPath=1 Include_pip=1 Shortcuts=0" `
+                                   -Wait -PassThru
+            Remove-Item -Path $tempInstaller -Force -ErrorAction SilentlyContinue
+
+            if ($iProc.ExitCode -eq 0 -or $iProc.ExitCode -eq 3010) {
+                $installedSuccessfully = $true
+            }
+        } catch {
+            Write-Host "[WARNING] Automatic Python download failed: $_" -ForegroundColor Red
+        }
+    }
+
+    # Refresh PATH in current session
+    Refresh-ProcessPath
+    $pyInfo = Find-PythonExecutable
+}
+
+if (-not $pyInfo) {
+    Write-Host "`n[ERROR] Python 3 could not be installed automatically." -ForegroundColor Red
     Write-Host "Please install Python 3.8+ from https://www.python.org/downloads/ or run:" -ForegroundColor Yellow
     Write-Host "  winget install Python.Python.3.11" -ForegroundColor Gray
-    Write-Host "Make sure to check 'Add Python to PATH' during installation." -ForegroundColor Yellow
+    Write-Host "Make sure to check 'Add Python to PATH' during installation, then re-run setup.bat." -ForegroundColor Yellow
     exit 1
 }
 
+Write-Host "Python confirmed: $($pyInfo.Cmd) (Version $($pyInfo.Version))" -ForegroundColor Green
+
 # 2. Determine Virtual Environment Directory (Dual-Windows Safe)
-Write-Host "`n[2/5] Configuring isolated virtual environment..." -ForegroundColor Yellow
+Write-Host "`n[2/6] Configuring isolated virtual environment..." -ForegroundColor Yellow
 
 if (-not $VenvName) {
-    # Default to .venv or hostname-specific venv for dual-boot isolation
+    # Default to hostname-specific venv for dual-boot isolation
     $compName = $env:COMPUTERNAME
     if ($compName) {
         $cleanComp = ($compName -replace '[^a-zA-Z0-9_-]', '').ToLower()
@@ -69,35 +167,53 @@ $VenvPip = Join-Path $VenvPath "Scripts\pip.exe"
 
 Write-Host "Target Environment: $VenvName"
 
-if (-not (Test-Path $VenvPython)) {
+$recreateVenv = $false
+if (Test-Path $VenvPython) {
+    # Check if the existing virtual environment is actually functional
+    $venvTest = & "$VenvPython" -c "import sys; print('ok')" 2>$null
+    if ($venvTest -ne "ok") {
+        Write-Host "Existing virtual environment is pointing to a missing or relocated interpreter. Rebuilding..." -ForegroundColor Yellow
+        Remove-Item -Path $VenvPath -Recurse -Force -ErrorAction SilentlyContinue
+        $recreateVenv = $true
+    } else {
+        Write-Host "Existing virtual environment is healthy and verified." -ForegroundColor Green
+    }
+} else {
+    $recreateVenv = $true
+}
+
+if ($recreateVenv) {
     Write-Host "Creating virtual environment at $VenvPath..."
-    if ($PythonCmd -eq "py -3") {
+    if ($pyInfo.IsLauncher) {
         & py -3 -m venv $VenvPath
     } else {
-        & python -m venv $VenvPath
+        & "$($pyInfo.Exe)" -m venv $VenvPath
     }
+
     if (-not (Test-Path $VenvPython)) {
         Write-Host "[ERROR] Failed to create virtual environment." -ForegroundColor Red
         exit 1
     }
     Write-Host "Virtual environment created successfully." -ForegroundColor Green
-} else {
-    Write-Host "Virtual environment already exists." -ForegroundColor Green
 }
 
 # 3. Install Dependencies
-Write-Host "`n[3/5] Installing dependencies from requirements.txt..." -ForegroundColor Yellow
+Write-Host "`n[3/6] Installing dependencies from requirements.txt..." -ForegroundColor Yellow
 $ReqFile = Join-Path $ProjectRoot "requirements.txt"
 if (Test-Path $ReqFile) {
-    & $VenvPython -m pip install --quiet --upgrade pip
-    & $VenvPython -m pip install --quiet -r $ReqFile
+    & "$VenvPython" -m pip install --quiet --upgrade pip
+    & "$VenvPython" -m pip install --quiet -r $ReqFile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Retrying package installation with detailed output..." -ForegroundColor Yellow
+        & "$VenvPython" -m pip install -r $ReqFile
+    }
     Write-Host "Dependencies installed successfully." -ForegroundColor Green
 } else {
     Write-Host "[WARNING] requirements.txt not found, skipping package install." -ForegroundColor Yellow
 }
 
 # 4. Initialize Directories & Default Config
-Write-Host "`n[4/5] Initializing application data directories..." -ForegroundColor Yellow
+Write-Host "`n[4/6] Initializing application data directories..." -ForegroundColor Yellow
 $Dirs = @(
     "data",
     "storage\files",
@@ -120,7 +236,7 @@ if (-not (Test-Path $ConfigFile)) {
         host = "0.0.0.0"
         port = 8080
         fallback_ports = @(8081, 8082, 8083, 8888, 9090)
-        auto_open_browser = $false
+        auto_open_browser = $true
         max_file_size_mb = 2048
         retention_hours = 24
         theme = "dark"
@@ -132,8 +248,31 @@ if (-not (Test-Path $ConfigFile)) {
 }
 
 # 5. Initialize Database Schema
-Write-Host "`n[5/5] Initializing SQLite database schema..." -ForegroundColor Yellow
-& $VenvPython -c "from server.database import init_db; init_db(); print('SQLite database initialized successfully.')"
+Write-Host "`n[5/6] Initializing SQLite database schema..." -ForegroundColor Yellow
+& "$VenvPython" -c "from server.database import init_db; init_db(); print('SQLite database initialized successfully.')"
+
+# 6. Windows Firewall Configuration
+Write-Host "`n[6/6] Checking Windows Firewall rule for LAN access..." -ForegroundColor Yellow
+$RuleName = "LANShare-Inbound-TCP-8080"
+try {
+    $existingRule = Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue
+    if (-not $existingRule) {
+        New-NetFirewallRule -DisplayName $RuleName `
+                            -Direction Inbound `
+                            -Protocol TCP `
+                            -LocalPort 8080 `
+                            -Action Allow `
+                            -Profile Private `
+                            -Description "Allow LANShare local network file and text sharing on Private LAN" `
+                            -ErrorAction Stop | Out-Null
+        Write-Host "Windows Firewall rule created (Restricted to Private networks)." -ForegroundColor Green
+    } else {
+        Write-Host "Windows Firewall rule is active." -ForegroundColor Green
+    }
+} catch {
+    Write-Host "Firewall note: If other LAN devices cannot connect, run:" -ForegroundColor Gray
+    Write-Host "  .\lanshare.ps1 firewall" -ForegroundColor Cyan
+}
 
 # Detect LAN IP
 $LanScript = Join-Path $PSScriptRoot "detect-ip.ps1"
@@ -143,9 +282,9 @@ if (-not $LanIp) { $LanIp = "127.0.0.1" }
 Write-Host "`n============================================================" -ForegroundColor Green
 Write-Host "           LANShare Setup Completed Successfully!           " -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
-Write-Host "`nYou can now start LANShare with a single command:"
-Write-Host "  .\lanshare.ps1 start" -ForegroundColor Cyan
-Write-Host "or:"
+Write-Host "`nYou can start LANShare right now with a single click:"
 Write-Host "  start.bat`n" -ForegroundColor Cyan
+Write-Host "Or from PowerShell:"
+Write-Host "  .\lanshare.ps1 start`n" -ForegroundColor Cyan
 Write-Host "Local URL: http://127.0.0.1:8080"
 Write-Host "LAN URL:   http://${LanIp}:8080`n"

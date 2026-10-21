@@ -7,9 +7,11 @@
 ## 1. Overview
 
 * **100% Offline & Self-Hosted**: Operates exclusively over your local area network (LAN). Requires no internet connection, no cloud accounts, no third-party APIs, and no external CDNs.
+* **Direct File & Image Renaming**: Rename any uploaded file or image directly in the web UI. Files download with the renamed filename automatically across all connected devices.
 * **Dual-Boot Windows Ready**: Built for dual-installation systems (e.g. Gaming Windows and Work Windows) residing on a shared NTFS data drive. Each Windows installation maintains its own isolated virtual environment while seamlessly sharing the same SQLite database, configuration, and file storage.
-* **Real-Time WebSocket Sync**: Instant, bidirectional synchronization across all connected PCs, smartphones, and tablets. Edits, uploads, and clipboard updates reflect immediately without refreshing.
-* **One-Command Background Operation**: Start with `.\lanshare.ps1 start` or `start.bat`. The server runs as a detached background process and immediately returns control to your shell.
+* **Real-Time WebSocket Sync**: Instant, bidirectional synchronization across all connected PCs, smartphones, and tablets. Edits, uploads, renames, and clipboard updates reflect immediately without refreshing.
+* **True One-Click Windows Installers**: Double-click `setup.bat` or `start.bat`. On a completely fresh Windows installation, missing dependencies (such as Python) are handled and configured automatically.
+* **One-Command Background Operation**: Start with `.\lanshare.ps1 start` or `start.bat`. The server runs as a detached background process, launches your browser, and immediately returns control to your shell.
 
 ---
 

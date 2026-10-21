@@ -28,12 +28,12 @@ from .database import (
     init_db, get_all_texts, get_text_by_id, create_text, 
     update_text, delete_text, reorder_texts, get_clipboard, 
     update_clipboard, clear_clipboard, get_all_files, 
-    get_file_by_id, get_storage_stats, purge_all_texts,
+    get_file_by_id, rename_file_record, get_storage_stats, purge_all_texts,
     purge_all_files_records, purge_everything
 )
 from .file_manager import (
     save_uploaded_file, delete_file, get_safe_target_path,
-    purge_all_storage_files
+    sanitize_rename, purge_all_storage_files
 )
 from .network import get_lan_info
 from .websocket_manager import ws_manager
@@ -154,6 +154,11 @@ class PurgeRequest(BaseModel):
     clear_texts: bool = Field(default=True)
     clear_files: bool = Field(default=True)
     clear_clipboard: bool = Field(default=True)
+    client_id: Optional[str] = None
+
+
+class FileRenameRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
     client_id: Optional[str] = None
 
 
@@ -385,6 +390,24 @@ async def delete_existing_file(file_id: str, client_id: Optional[str] = Query(No
     logger.info(f"File deleted: {file_info['original_name']} [ID: {file_id}]")
     await ws_manager.broadcast("file_deleted", {"id": file_id, "file_type": file_info["file_type"]}, exclude_client_id=client_id)
     return {"status": "success", "id": file_id}
+
+
+@app.patch("/api/files/{file_id}")
+@app.put("/api/files/{file_id}/rename")
+async def rename_existing_file(file_id: str, req: FileRenameRequest):
+    """Rename a file or image, update metadata in database, and broadcast real-time event."""
+    file_info = get_file_by_id(file_id)
+    if not file_info:
+        raise HTTPException(status_code=404, detail="File not found")
+        
+    sanitized_name = sanitize_rename(req.name, file_info["original_name"])
+    updated_file = rename_file_record(file_id, sanitized_name)
+    if not updated_file:
+        raise HTTPException(status_code=500, detail="Failed to update file record")
+        
+    logger.info(f"File renamed: '{file_info['original_name']}' -> '{updated_file['original_name']}' [ID: {file_id}]")
+    await ws_manager.broadcast("file_renamed", updated_file, exclude_client_id=req.client_id)
+    return updated_file
 
 
 # ==========================================

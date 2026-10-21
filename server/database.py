@@ -268,6 +268,20 @@ def get_all_files(file_type: Optional[str] = None, search: Optional[str] = None)
         return [dict(row) for row in rows]
 
 
+def rename_file_record(file_id: str, new_name: str) -> Optional[Dict[str, Any]]:
+    """Update the original_name of a file or image record in the database."""
+    file_info = get_file_by_id(file_id)
+    if not file_info:
+        return None
+        
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE files SET original_name = ? WHERE id = ?", (new_name, file_id))
+        conn.commit()
+        
+    return get_file_by_id(file_id)
+
+
 def delete_file_record(file_id: str) -> Optional[Dict[str, Any]]:
     """Delete a file metadata record from database and return its previous info."""
     file_info = get_file_by_id(file_id)

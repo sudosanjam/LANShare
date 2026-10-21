@@ -311,10 +311,40 @@
   <div id="lightboxModal" class="modal-overlay">
     <div class="lightbox-content">
       <img id="lightboxImg" class="lightbox-img" src="" alt="Enlarged preview">
-      <div style="display: flex; gap: 0.5rem;">
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center;">
+        <button id="btnLightboxRename" class="btn btn-secondary btn-sm" title="Rename this image">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          RENAME
+        </button>
         <button id="btnLightboxCopy" class="btn btn-primary btn-sm">COPY IMAGE</button>
         <a id="btnLightboxDownload" class="btn btn-secondary btn-sm" href="" download>DOWNLOAD</a>
         <button class="btn btn-danger btn-sm btn-close-modal">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Rename File or Image -->
+  <div id="renameModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="renameModalTitle" style="display: flex; align-items: center; gap: 0.5rem;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          <span>RENAME FILE</span>
+        </h3>
+        <button class="btn-icon btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="renameInput">New Name (what it will download as)</label>
+          <input type="text" id="renameInput" class="form-input" placeholder="e.g. Vacation_Photo" autocomplete="off" spellcheck="false">
+          <div id="renameExtensionHint" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.4rem; font-family: var(--font-mono);">
+            Original extension is preserved automatically if omitted.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-close-modal">CANCEL</button>
+        <button id="btnConfirmRename" class="btn btn-primary">SAVE NAME</button>
       </div>
     </div>
   </div>
