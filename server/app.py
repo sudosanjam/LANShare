@@ -106,6 +106,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# No-cache middleware for web assets to prevent stale browser caching
+@app.middleware("http")
+async def add_no_cache_headers(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith((".css", ".js", ".html", ".ico", ".png", ".jpg", ".svg", ".json")):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 
 # ==========================================
 # Pydantic Request Models
@@ -536,6 +547,14 @@ async def websocket_endpoint(
 # Static Frontend Serving
 # ==========================================
 
-# Mount the web/ static UI directory
+# Mount the web/ static UI directory with no-cache headers for fresh asset delivery
+class NoCacheStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+
 if WEB_DIR.exists():
-    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+    app.mount("/", NoCacheStaticFiles(directory=str(WEB_DIR), html=True), name="web")

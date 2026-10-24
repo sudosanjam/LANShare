@@ -1,17 +1,25 @@
-# LANShare — Local Network Sharing Utility
+<p align="center">
+  <img src="assets/logo.png" width="128" height="128" alt="LANShare Logo">
+</p>
 
-> **LANShare** is a personal, privacy-focused, zero-cloud local-network utility designed to instantly share clipboard text, scratchpad notes, images, and files between devices connected to the same Wi-Fi or Ethernet network.
+<h1 align="center">LANShare</h1>
+
+<p align="center">
+  <strong>Fast, privacy-focused, zero-cloud local-network sharing utility for Windows and LAN devices.</strong>
+</p>
 
 ---
 
 ## 1. Overview
 
 * **100% Offline & Self-Hosted**: Operates exclusively over your local area network (LAN). Requires no internet connection, no cloud accounts, no third-party APIs, and no external CDNs.
+* **Direct Web Browser Launch & System Tray**: Executing `start.bat` immediately minimizes any CLI window to the Windows System Tray and opens the web interface directly in your default browser.
+* **Full-Featured Tray Controls**: Right-click the system tray icon to copy LAN/Local share links, open the shared storage folder, toggle the CLI console window, view logs, restart, or exit cleanly.
+* **Sophisticated Dark Crimson Theme**: High-contrast, legible dark obsidian and deep garnet theme designed for extended use with zero eye strain.
 * **Direct File & Image Renaming**: Rename any uploaded file or image directly in the web UI. Files download with the renamed filename automatically across all connected devices.
 * **Dual-Boot Windows Ready**: Built for dual-installation systems (e.g. Gaming Windows and Work Windows) residing on a shared NTFS data drive. Each Windows installation maintains its own isolated virtual environment while seamlessly sharing the same SQLite database, configuration, and file storage.
 * **Real-Time WebSocket Sync**: Instant, bidirectional synchronization across all connected PCs, smartphones, and tablets. Edits, uploads, renames, and clipboard updates reflect immediately without refreshing.
 * **True One-Click Windows Installers**: Double-click `setup.bat` or `start.bat`. On a completely fresh Windows installation, missing dependencies (such as Python) are handled and configured automatically.
-* **One-Command Background Operation**: Start with `.\lanshare.ps1 start` or `start.bat`. The server runs as a detached background process, launches your browser, and immediately returns control to your shell.
 
 ---
 
@@ -19,6 +27,11 @@
 
 ```text
 LANShare/
+├── assets/                      # Application Logos & Icons
+│   ├── logo.png                 # Retro 90s-2000s legacy software logo
+│   ├── logo_full.png            # Full resolution original logo artwork
+│   └── icon.ico                 # Windows application icon
+│
 ├── server/                      # Backend FastAPI Application
 │   ├── app.py                   # REST API routes & WebSocket hub
 │   ├── config.py                # Dynamic configuration & path resolution
@@ -26,12 +39,14 @@ LANShare/
 │   ├── websocket_manager.py     # Real-time WebSocket connection manager
 │   ├── network.py               # Active private LAN IPv4 detector
 │   ├── file_manager.py          # Secure streaming uploads & downloads
+│   ├── tray.py                  # Windows system tray manager & context menu
 │   └── cleanup.py               # Background retention cleaner
 │
 ├── web/                         # 100% Offline Frontend SPA
 │   ├── index.html               # Semantic, mobile-responsive layout
+│   ├── assets/                  # Web icons & logos
 │   ├── css/
-│   │   └── style.css            # Dark Cybersecurity / Workstation theme
+│   │   └── style.css            # Sophisticated Dark Crimson / Obsidian theme
 │   └── js/
 │       ├── app.js               # Reactive state controller & sync logic
 │       └── qrcode.min.js        # Bundled offline client-side QR generator

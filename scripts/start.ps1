@@ -122,7 +122,11 @@ $LanIp = & powershell -NoProfile -ExecutionPolicy Bypass -File $LanScript
 if (-not $LanIp) { $LanIp = "127.0.0.1" }
 
 # Launch detached background process using Win32_Process (survives shell closing and job objects)
-$CommandLine = "`"$PythonExe`" -m server.main"
+$ServerArgs = "-m server.main"
+if ($OpenBrowser -or $ConfigAutoOpen) { $ServerArgs += " --open-browser" }
+if ($Port -gt 0) { $ServerArgs += " --port $Port" }
+
+$CommandLine = "`"$PythonExe`" $ServerArgs"
 $ProcessResult = $null
 
 try {
@@ -135,7 +139,7 @@ try {
 } catch {
     # Fallback to Start-Process if WMI is unavailable
     $proc = Start-Process -FilePath "$PythonExe" `
-                          -ArgumentList "-m server.main" `
+                          -ArgumentList "$ServerArgs" `
                           -WorkingDirectory "$ProjectRoot" `
                           -WindowStyle Hidden `
                           -PassThru
