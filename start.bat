@@ -2,16 +2,22 @@
 setlocal
 cd /d "%~dp0"
 
-:: Launch silently in the background, minimized to system tray, opening browser directly
-if "%~1" neq "--daemon" (
-    start "" /b powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell.exe -ArgumentList '-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File ""%~dp0scripts\start.ps1"" -OpenBrowser' -WindowStyle Hidden"
+:: If --silent is passed, launch quietly in background
+if "%~1"=="--silent" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\start.ps1" -OpenBrowser
     exit /b 0
 )
 
-powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" -OpenBrowser %*
-if %ERRORLEVEL% neq 0 (
-    echo.
-    echo LANShare failed to start (error code %ERRORLEVEL%).
+:: Normal launch
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" -OpenBrowser %*
+if errorlevel 1 (
+    echo:
+    echo ============================================================
+    echo [ERROR] LANShare failed to start.
+    echo Please check logs\server.log for details.
+    echo ============================================================
+    echo:
     pause
+    exit /b 1
 )
 endlocal

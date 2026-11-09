@@ -38,6 +38,8 @@ from .file_manager import (
 from .network import get_lan_info
 from .websocket_manager import ws_manager
 from .cleanup import cleanup_loop, run_retention_cleanup
+from .updater import check_updates, trigger_update_process
+from server import __version__
 
 # Setup logging
 ensure_directories()
@@ -52,10 +54,26 @@ file_handler = RotatingFileHandler(str(LOG_FILE), maxBytes=5 * 1024 * 1024, back
 file_handler.setFormatter(formatter)
 logger.addHandler(file_handler)
 
+# Ensure sys.stdout and sys.stderr are valid when running under pythonw.exe
+if sys.stdout is None:
+    try:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    except Exception:
+        pass
+if sys.stderr is None:
+    try:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    except Exception:
+        pass
+
 # Console handler
-console_handler = logging.StreamHandler(sys.stdout)
-console_handler.setFormatter(formatter)
-logger.addHandler(console_handler)
+if sys.stdout is not None:
+    try:
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+    except Exception:
+        pass
 
 SERVER_START_TIME = time.time()
 
@@ -78,11 +96,26 @@ async def lifespan(app: FastAPI):
     import asyncio
     cleanup_task = asyncio.create_task(cleanup_loop())
     
+    # Startup update check (runs non-intrusively in background)
+    async def startup_update_check():
+        try:
+            await asyncio.sleep(2.0)
+            if config.check_for_updates:
+                update_info = await check_updates(force=True)
+                if update_info.get("update_available"):
+                    logger.info(f"Update available: {update_info.get('latest_version')} (current: {__version__})")
+                    await ws_manager.broadcast("update_available", update_info)
+        except Exception as e:
+            logger.debug(f"Startup update check failed: {e}")
+
+    update_task = asyncio.create_task(startup_update_check())
+    
     yield
     
     # Graceful shutdown
     logger.info("LANShare server shutting down...")
     cleanup_task.cancel()
+    update_task.cancel()
     try:
         await cleanup_task
     except asyncio.CancelledError:
@@ -159,6 +192,7 @@ class SettingsUpdateRequest(BaseModel):
     pin_enabled: Optional[bool] = None
     pin: Optional[str] = None
     auto_open_browser: Optional[bool] = None
+    check_for_updates: Optional[bool] = None
 
 
 class PurgeRequest(BaseModel):
@@ -201,7 +235,9 @@ async def get_server_status():
             "max_file_size_mb": config.max_file_size_mb,
             "retention_hours": config.retention_hours,
             "theme": config.theme,
-            "auto_open_browser": config.auto_open_browser
+            "auto_open_browser": config.auto_open_browser,
+            "check_for_updates": config.check_for_updates,
+            "version": __version__
         }
     }
 
@@ -446,6 +482,8 @@ async def update_settings(req: SettingsUpdateRequest):
         config.theme = req.theme
     if req.auto_open_browser is not None:
         config.auto_open_browser = req.auto_open_browser
+    if req.check_for_updates is not None:
+        config.check_for_updates = req.check_for_updates
     if req.pin is not None:
         config.set_pin(req.pin)
     elif req.pin_enabled is not None:
@@ -459,7 +497,8 @@ async def update_settings(req: SettingsUpdateRequest):
         "retention_hours": config.retention_hours,
         "max_file_size_mb": config.max_file_size_mb,
         "theme": config.theme,
-        "pin_required": config.pin_enabled
+        "pin_required": config.pin_enabled,
+        "check_for_updates": config.check_for_updates
     })
     return {"status": "success"}
 
@@ -544,6 +583,34 @@ async def websocket_endpoint(
 
 
 # ==========================================
+# API Routes: Updates & Versioning
+# ==========================================
+
+@app.get("/api/updates/status")
+async def get_update_status():
+    """Return cached or latest update status."""
+    return await check_updates(force=False)
+
+
+@app.post("/api/updates/check")
+async def check_for_updates_now():
+    """Force check GitHub for updates."""
+    info = await check_updates(force=True)
+    if info.get("update_available"):
+        await ws_manager.broadcast("update_available", info)
+    return info
+
+
+@app.post("/api/updates/apply")
+async def apply_update():
+    """Launch the updater in an interactive background process."""
+    launched = await trigger_update_process()
+    if not launched:
+        raise HTTPException(status_code=500, detail="Could not trigger update launcher. Run Update.exe or update.bat manually.")
+    return {"status": "launched", "message": "LANShare Updater has been launched."}
+
+
+# ==========================================
 # Static Frontend Serving
 # ==========================================
 
@@ -555,6 +622,25 @@ class NoCacheStaticFiles(StaticFiles):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
         return response
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def get_favicon():
+    fav = WEB_DIR / "assets" / "favicon.ico"
+    if fav.exists():
+        return FileResponse(fav, media_type="image/x-icon")
+    fav_root = WEB_DIR / "favicon.ico"
+    if fav_root.exists():
+        return FileResponse(fav_root, media_type="image/x-icon")
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+
+@app.get("/manifest.json", include_in_schema=False)
+async def get_manifest():
+    mf = WEB_DIR / "manifest.json"
+    if mf.exists():
+        return FileResponse(mf, media_type="application/manifest+json")
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
+
 
 if WEB_DIR.exists():
     app.mount("/", NoCacheStaticFiles(directory=str(WEB_DIR), html=True), name="web")

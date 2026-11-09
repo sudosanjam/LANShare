@@ -6,6 +6,11 @@
   <title>LANShare — Local Network Sharing</title>
   <meta name="description" content="Instant, privacy-focused LAN sharing for clipboard, text, images, and files without cloud dependencies.">
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#121316">
   <link rel="shortcut icon" href="assets/favicon.ico?v=2">
   <link rel="stylesheet" href="css/style.css?v=2">
 </head>
@@ -51,6 +56,12 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
             <span id="deviceCountText">1 device</span>
           </div>
+
+          <!-- Subtle, Sleek Update Pill (Hidden by default; only shown when update is available) -->
+          <button id="headerUpdatePill" class="update-pill hidden" title="A new update is available. Click to view details.">
+            <span class="update-pill-dot"></span>
+            <span id="headerUpdatePillText">UPDATE AVAILABLE</span>
+          </button>
 
           <div class="header-actions">
             <button id="btnOpenDevices" class="btn-icon" title="Connected Devices">
@@ -255,6 +266,23 @@
           <input type="password" id="settingPin" class="form-input" placeholder="PIN for LAN devices">
         </div>
 
+        <div class="form-group" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+            <label class="form-label" style="margin-bottom: 0; cursor: pointer;" for="settingCheckUpdates">Check for Updates on Startup</label>
+            <input type="checkbox" id="settingCheckUpdates" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent-red);">
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+            Automatically scan GitHub for new versions whenever LANShare starts.
+          </p>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button id="btnCheckUpdatesNow" class="btn btn-secondary btn-sm" style="flex: 1;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              CHECK FOR UPDATES NOW
+            </button>
+            <span id="updateStatusBadge" style="font-size: 0.75rem; color: var(--text-muted); font-family: monospace;"></span>
+          </div>
+        </div>
+
         <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
           <label class="form-label" style="color: var(--accent-red); font-weight: 700;">DANGER ZONE</label>
           <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem;">Permanently remove all previous shared notes, files, images, and clipboard content.</p>
@@ -267,6 +295,51 @@
       <div class="modal-footer">
         <button class="btn btn-secondary btn-close-modal">CANCEL</button>
         <button id="btnSaveSettings" class="btn btn-primary">SAVE SETTINGS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Update Available -->
+  <div id="updateModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" style="color: var(--accent-red); display: flex; align-items: center; gap: 0.5rem;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          SOFTWARE UPDATE AVAILABLE
+        </h3>
+        <button class="btn-icon btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; justify-content: space-around; align-items: center; background: var(--bg-surface); padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; border: 1px solid var(--border-color);">
+          <div style="text-align: center;">
+            <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">CURRENT VERSION</div>
+            <div id="updateModalCurrentVer" style="font-weight: 700; font-size: 1rem; font-family: monospace;">v1.0.0</div>
+          </div>
+          <div style="font-size: 1.25rem; color: var(--accent-red);">➔</div>
+          <div style="text-align: center;">
+            <div style="font-size: 0.7rem; color: var(--accent-red); font-weight: 600;">AVAILABLE VERSION</div>
+            <div id="updateModalLatestVer" style="font-weight: 700; font-size: 1rem; color: var(--accent-red); font-family: monospace;">v...</div>
+          </div>
+        </div>
+
+        <div id="updateModalNotesSection">
+          <label class="form-label">CHANGELOG / DETAILS</label>
+          <div id="updateModalNotes" style="font-size: 0.8rem; background: var(--bg-card); padding: 0.75rem; border-radius: 6px; max-height: 140px; overflow-y: auto; border: 1px solid var(--border-color); color: var(--text-secondary); white-space: pre-wrap; font-family: inherit;">
+          </div>
+        </div>
+
+        <p style="margin-top: 1rem; font-size: 0.75rem; color: var(--text-muted); line-height: 1.4;">
+          Clicking <strong>Install Update Now</strong> will launch the interactive updater, download the latest files from GitHub, preserve your shared data and settings, and restart LANShare automatically.
+        </p>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <a id="updateModalGithubLink" href="https://github.com/sudosanjam/LANShare" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+          VIEW ON GITHUB
+        </a>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-secondary btn-close-modal">REMIND LATER</button>
+          <button id="btnApplyUpdateNow" class="btn btn-primary">INSTALL UPDATE NOW</button>
+        </div>
       </div>
     </div>
   </div>

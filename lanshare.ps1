@@ -13,7 +13,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet("setup", "start", "stop", "status", "restart", "firewall", "purge", "uninstall", "help")]
+    [ValidateSet("setup", "start", "stop", "status", "restart", "update", "firewall", "purge", "uninstall", "help")]
     [string]$Command = "help",
 
     [switch]$OpenBrowser,
@@ -26,6 +26,19 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = $PSScriptRoot
 $ScriptsDir = Join-Path $ProjectRoot "scripts"
 
+# Automatically unblock scripts in project if marked by Windows
+Get-ChildItem -Path $ProjectRoot -Recurse -Include *.ps1,*.bat -ErrorAction SilentlyContinue | ForEach-Object {
+    Unblock-File $_.FullName -ErrorAction SilentlyContinue
+}
+
+# Ensure CurrentUser can run scripts without error
+try {
+    $curPolicy = Get-ExecutionPolicy -Scope CurrentUser
+    if ($curPolicy -eq "Undefined" -or $curPolicy -eq "Restricted") {
+        Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction SilentlyContinue
+    }
+} catch {}
+
 function Show-Help {
     Write-Host "============================================================" -ForegroundColor Cyan
     Write-Host "                LANShare CLI Management Tool                " -ForegroundColor Cyan
@@ -37,6 +50,7 @@ function Show-Help {
     Write-Host "  stop       - Stop the running LANShare server"
     Write-Host "  status     - Show current server state, LAN URLs, and peer count"
     Write-Host "  restart    - Restart the LANShare server"
+    Write-Host "  update     - Check GitHub and update LANShare to the latest version"
     Write-Host "  purge      - Permanently clear all shared texts, files, and clipboard"
     Write-Host "  firewall   - Configure Windows Firewall inbound rule for Private LAN"
     Write-Host "  uninstall  - Safely remove virtual environment (preserves user data)"
@@ -77,6 +91,12 @@ switch ($Command.ToLower()) {
         $params = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $startScript)
         if ($OpenBrowser) { $params += "-OpenBrowser" }
         if ($Port -gt 0) { $params += @("-Port", "$Port") }
+        & powershell @params
+    }
+    "update" {
+        $script = Join-Path $ScriptsDir "update.ps1"
+        $params = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script)
+        if ($Force) { $params += "-Force" }
         & powershell @params
     }
     "purge" {

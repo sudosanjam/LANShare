@@ -50,3 +50,17 @@ def test_tray_manager_initialization():
     assert any("Show Console Window" in t for t in item_titles)
     assert any("Open Storage Folder" in t for t in item_titles)
     assert any("Exit LANShare" in t for t in item_titles)
+
+
+def test_icon_and_launcher_assets():
+    """Verify application icons and compiled launchers exist."""
+    project_root = Path(__file__).parent.parent
+    ico_file = project_root / "assets" / "icon.ico"
+    assert ico_file.exists()
+    assert ico_file.stat().st_size > 0
+
+    manifest_file = project_root / "web" / "manifest.json"
+    assert manifest_file.exists()
+
+    icon_192 = project_root / "web" / "assets" / "icon-192.png"
+    assert icon_192.exists()

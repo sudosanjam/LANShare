@@ -206,3 +206,14 @@ def test_file_and_image_rename_and_download():
 
     # Clean up
     client.delete(f"/api/files/{file_id}")
+
+
+def test_manifest_and_favicon():
+    """Verify that /manifest.json and /favicon.ico are served properly."""
+    res_mf = client.get("/manifest.json")
+    assert res_mf.status_code == 200
+    assert "LANShare" in res_mf.text
+    assert "icons" in res_mf.json()
+
+    res_fav = client.get("/favicon.ico")
+    assert res_fav.status_code == 200

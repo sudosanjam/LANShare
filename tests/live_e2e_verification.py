@@ -155,6 +155,14 @@ async def main():
             await client.delete("/api/clipboard")
             print("[OK] Cleanup verified.")
 
+            # Test Update Status endpoint
+            upd_res = await client.get("/api/updates/status")
+            assert upd_res.status_code == 200
+            upd_data = upd_res.json()
+            assert "update_available" in upd_data
+            assert "current_version" in upd_data
+            print(f"[OK] Updates endpoint verified: Current={upd_data['current_version']}, Available={upd_data['update_available']}")
+
     print("\n" + "=" * 60)
     print("ALL LIVE E2E INTEGRATION CHECKS PASSED PERFECTLY!")
     print("=" * 60)

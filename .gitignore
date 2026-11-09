@@ -16,6 +16,7 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 data/*.pid
+data/*.port
 !data/.gitkeep
 
 # Uploaded Files & Images (Keep local/private)
@@ -29,3 +30,6 @@ storage/temp/*
 # Operational Logs
 logs/*.log
 !logs/.gitkeep
+
+# Machine-specific shortcuts
+*.url

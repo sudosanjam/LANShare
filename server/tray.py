@@ -131,8 +131,10 @@ class TrayManager:
     def _load_icon_image(self) -> Image.Image:
         """Load the retro icon image for the tray, or fallback to generated icon."""
         candidates = [
-            Path(__file__).parent / "tray_icon.png",
+            Path(__file__).parent.parent / "assets" / "icon.ico",
+            Path(__file__).parent.parent / "assets" / "logo.png",
             Path(__file__).parent.parent / "web" / "assets" / "logo.png",
+            Path(__file__).parent / "tray_icon.png",
             Path(__file__).parent / "tray_icon.ico",
         ]
         for c in candidates:

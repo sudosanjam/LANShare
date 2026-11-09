@@ -17,6 +17,19 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = (Resolve-Path "$PSScriptRoot\..").Path
 Set-Location $ProjectRoot
 
+# Automatically unblock files extracted from downloaded zip (Zone.Identifier)
+Get-ChildItem -Path $ProjectRoot -Recurse -Include *.ps1,*.bat,*.exe,*.ico -ErrorAction SilentlyContinue | ForEach-Object {
+    Unblock-File $_.FullName -ErrorAction SilentlyContinue
+}
+
+# Automatically configure CurrentUser execution policy so future PowerShell sessions can run scripts
+try {
+    $curPolicy = Get-ExecutionPolicy -Scope CurrentUser
+    if ($curPolicy -eq "Undefined" -or $curPolicy -eq "Restricted") {
+        Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction SilentlyContinue
+    }
+} catch {}
+
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "                 LANShare Setup & Installer                 " -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
@@ -80,7 +93,7 @@ function Refresh-ProcessPath {
 }
 
 # 1. Locate or Auto-Install Python 3
-Write-Host "`n[1/6] Checking Python installation..." -ForegroundColor Yellow
+Write-Host "`n[1/8] Checking Python installation..." -ForegroundColor Yellow
 $pyInfo = Find-PythonExecutable
 
 if (-not $pyInfo) {
@@ -148,7 +161,7 @@ if (-not $pyInfo) {
 Write-Host "Python confirmed: $($pyInfo.Cmd) (Version $($pyInfo.Version))" -ForegroundColor Green
 
 # 2. Determine Virtual Environment Directory (Dual-Windows Safe)
-Write-Host "`n[2/6] Configuring isolated virtual environment..." -ForegroundColor Yellow
+Write-Host "`n[2/8] Configuring isolated virtual environment..." -ForegroundColor Yellow
 
 if (-not $VenvName) {
     # Default to hostname-specific venv for dual-boot isolation
@@ -198,7 +211,7 @@ if ($recreateVenv) {
 }
 
 # 3. Install Dependencies
-Write-Host "`n[3/6] Installing dependencies from requirements.txt..." -ForegroundColor Yellow
+Write-Host "`n[3/8] Installing dependencies from requirements.txt..." -ForegroundColor Yellow
 $ReqFile = Join-Path $ProjectRoot "requirements.txt"
 if (Test-Path $ReqFile) {
     & "$VenvPython" -m pip install --quiet --upgrade pip
@@ -213,7 +226,7 @@ if (Test-Path $ReqFile) {
 }
 
 # 4. Initialize Directories & Default Config
-Write-Host "`n[4/6] Initializing application data directories..." -ForegroundColor Yellow
+Write-Host "`n[4/8] Initializing application data directories..." -ForegroundColor Yellow
 $Dirs = @(
     "data",
     "storage\files",
@@ -248,11 +261,11 @@ if (-not (Test-Path $ConfigFile)) {
 }
 
 # 5. Initialize Database Schema
-Write-Host "`n[5/6] Initializing SQLite database schema..." -ForegroundColor Yellow
+Write-Host "`n[5/8] Initializing SQLite database schema..." -ForegroundColor Yellow
 & "$VenvPython" -c "from server.database import init_db; init_db(); print('SQLite database initialized successfully.')"
 
 # 6. Windows Firewall Configuration
-Write-Host "`n[6/6] Checking Windows Firewall rule for LAN access..." -ForegroundColor Yellow
+Write-Host "`n[6/8] Checking Windows Firewall rule for LAN access..." -ForegroundColor Yellow
 $RuleName = "LANShare-Inbound-TCP-8080"
 try {
     $existingRule = Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue
@@ -274,6 +287,126 @@ try {
     Write-Host "  .\lanshare.ps1 firewall" -ForegroundColor Cyan
 }
 
+# 7. Desktop, Start Menu & Browser Shortcuts with Application Icon
+Write-Host "`n[7/8] Creating Desktop, Start Menu & Browser shortcuts with application icon..." -ForegroundColor Yellow
+$IconFile = Join-Path $ProjectRoot "assets\icon.ico"
+$DesktopDir = [Environment]::GetFolderPath("Desktop")
+$StartMenuDir = [Environment]::GetFolderPath("Programs")
+
+try {
+    $wsh = New-Object -ComObject WScript.Shell
+
+    # Target executable: prefer LANShare.exe if present, else start.bat
+    $targetExe = Join-Path $ProjectRoot "LANShare.exe"
+    if (-not (Test-Path $targetExe)) {
+        $targetExe = Join-Path $ProjectRoot "start.bat"
+    }
+
+    # 1. Desktop Application Shortcut (.lnk)
+    if (Test-Path $DesktopDir) {
+        $desktopLnk = Join-Path $DesktopDir "LANShare.lnk"
+        $shortcut = $wsh.CreateShortcut($desktopLnk)
+        $shortcut.TargetPath = $targetExe
+        $shortcut.WorkingDirectory = $ProjectRoot
+        if (Test-Path $IconFile) {
+            $shortcut.IconLocation = "$IconFile,0"
+        }
+        $shortcut.Description = "LANShare - Local Network File & Text Sharing"
+        $shortcut.Save()
+        Write-Host "Created Desktop Shortcut: LANShare" -ForegroundColor Green
+
+        # 2. Desktop Browser Shortcut (.url) with Application Icon
+        $desktopUrl = Join-Path $DesktopDir "LANShare Web.url"
+        $urlContent = @"
+[{000214A0-0000-0000-C000-000000000046}]
+Prop3=19,0
+[InternetShortcut]
+IDList=
+URL=http://127.0.0.1:8080/
+IconFile=$IconFile
+IconIndex=0
+HotKey=0
+"@
+        Set-Content -Path $desktopUrl -Value $urlContent -Encoding ASCII
+        Write-Host "Created Desktop Browser Shortcut: LANShare Web" -ForegroundColor Green
+    }
+
+    # 3. Start Menu Shortcut (.lnk)
+    if (Test-Path $StartMenuDir) {
+        $startMenuLnk = Join-Path $StartMenuDir "LANShare.lnk"
+        $shortcut = $wsh.CreateShortcut($startMenuLnk)
+        $shortcut.TargetPath = $targetExe
+        $shortcut.WorkingDirectory = $ProjectRoot
+        if (Test-Path $IconFile) {
+            $shortcut.IconLocation = "$IconFile,0"
+        }
+        $shortcut.Description = "LANShare - Local Network File & Text Sharing"
+        $shortcut.Save()
+        Write-Host "Created Start Menu Shortcut: LANShare" -ForegroundColor Green
+    }
+
+    # 4. In-Folder Web Shortcut (.url) with Application Icon
+    $folderUrl = Join-Path $ProjectRoot "LANShare Web Shortcut.url"
+    $urlContentFolder = @"
+[{000214A0-0000-0000-C000-000000000046}]
+Prop3=19,0
+[InternetShortcut]
+IDList=
+URL=http://127.0.0.1:8080/
+IconFile=$IconFile
+IconIndex=0
+HotKey=0
+"@
+    Set-Content -Path $folderUrl -Value $urlContentFolder -Encoding ASCII
+} catch {
+    Write-Host "[WARNING] Could not create shortcuts: $_" -ForegroundColor Yellow
+}
+
+# 8. Compile Native Windows Launchers with Icon (Setup.exe, LANShare.exe, Update.exe)
+Write-Host "`n[8/8] Building native Windows executable launchers (Setup.exe, LANShare.exe, Update.exe)..." -ForegroundColor Yellow
+$cscCandidate = @(
+    "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
+    "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+)
+$cscPath = $null
+foreach ($c in $cscCandidate) {
+    if (Test-Path $c) { $cscPath = $c; break }
+}
+
+if ($cscPath) {
+    $setupCs = Join-Path $PSScriptRoot "SetupLauncher.cs"
+    $appCs = Join-Path $PSScriptRoot "AppLauncher.cs"
+    $updateCs = Join-Path $PSScriptRoot "UpdateLauncher.cs"
+    $setupExe = Join-Path $ProjectRoot "Setup.exe"
+    $appExe = Join-Path $ProjectRoot "LANShare.exe"
+    $updateExe = Join-Path $ProjectRoot "Update.exe"
+
+    if (Test-Path $setupCs) {
+        try {
+            & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:"$setupExe" "$setupCs" 2>$null
+            if (Test-Path $setupExe) {
+                Write-Host "Setup.exe ready with embedded application icon." -ForegroundColor Green
+            }
+        } catch {}
+    }
+    if (Test-Path $appCs) {
+        try {
+            & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:"$appExe" "$appCs" 2>$null
+            if (Test-Path $appExe) {
+                Write-Host "LANShare.exe ready with embedded application icon." -ForegroundColor Green
+            }
+        } catch {}
+    }
+    if (Test-Path $updateCs) {
+        try {
+            & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:"$updateExe" "$updateCs" 2>$null
+            if (Test-Path $updateExe) {
+                Write-Host "Update.exe ready with embedded application icon." -ForegroundColor Green
+            }
+        } catch {}
+    }
+}
+
 # Detect LAN IP
 $LanScript = Join-Path $PSScriptRoot "detect-ip.ps1"
 $LanIp = & powershell -NoProfile -ExecutionPolicy Bypass -File $LanScript
@@ -283,8 +416,8 @@ Write-Host "`n============================================================" -For
 Write-Host "           LANShare Setup Completed Successfully!           " -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
 Write-Host "`nYou can start LANShare right now with a single click:"
+Write-Host "  LANShare.exe (Recommended desktop launcher with icon)" -ForegroundColor Cyan
+Write-Host "  Desktop shortcut 'LANShare'" -ForegroundColor Cyan
 Write-Host "  start.bat`n" -ForegroundColor Cyan
-Write-Host "Or from PowerShell:"
-Write-Host "  .\lanshare.ps1 start`n" -ForegroundColor Cyan
 Write-Host "Local URL: http://127.0.0.1:8080"
 Write-Host "LAN URL:   http://${LanIp}:8080`n"

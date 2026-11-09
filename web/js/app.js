@@ -108,7 +108,21 @@
     settingRetention: document.getElementById("settingRetention"),
     settingMaxFileSize: document.getElementById("settingMaxFileSize"),
     settingTheme: document.getElementById("settingTheme"),
-    settingPin: document.getElementById("settingPin")
+    settingPin: document.getElementById("settingPin"),
+
+    // Updates
+    headerUpdatePill: document.getElementById("headerUpdatePill"),
+    headerUpdatePillText: document.getElementById("headerUpdatePillText"),
+    updateModal: document.getElementById("updateModal"),
+    updateModalCurrentVer: document.getElementById("updateModalCurrentVer"),
+    updateModalLatestVer: document.getElementById("updateModalLatestVer"),
+    updateModalNotes: document.getElementById("updateModalNotes"),
+    updateModalNotesSection: document.getElementById("updateModalNotesSection"),
+    updateModalGithubLink: document.getElementById("updateModalGithubLink"),
+    btnApplyUpdateNow: document.getElementById("btnApplyUpdateNow"),
+    settingCheckUpdates: document.getElementById("settingCheckUpdates"),
+    btnCheckUpdatesNow: document.getElementById("btnCheckUpdatesNow"),
+    updateStatusBadge: document.getElementById("updateStatusBadge")
   };
 
   // ==========================================
@@ -398,8 +412,15 @@
         showToast("All files and images were cleared", "info");
         break;
 
+      case "update_available":
+        displayUpdateAlert(data);
+        break;
+
       case "settings_updated":
         if (data.theme) document.documentElement.setAttribute("data-theme", data.theme);
+        if (data.check_for_updates !== undefined && el.settingCheckUpdates) {
+          el.settingCheckUpdates.checked = !!data.check_for_updates;
+        }
         break;
     }
   }
@@ -419,9 +440,14 @@
 
       updateLanInfo(statusRes);
       if (statusRes.devices) updateConnectedDevices(statusRes.devices);
-      if (statusRes.config && statusRes.config.theme) {
-        document.documentElement.setAttribute("data-theme", statusRes.config.theme);
-        el.settingTheme.value = statusRes.config.theme;
+      if (statusRes.config) {
+        if (statusRes.config.theme) {
+          document.documentElement.setAttribute("data-theme", statusRes.config.theme);
+          el.settingTheme.value = statusRes.config.theme;
+        }
+        if (statusRes.config.check_for_updates !== undefined && el.settingCheckUpdates) {
+          el.settingCheckUpdates.checked = !!statusRes.config.check_for_updates;
+        }
       }
 
       state.texts = textsRes || [];
@@ -432,6 +458,11 @@
 
       state.clipboard = clipRes || { content: "", content_type: "text", image_file_id: null };
       renderClipboard();
+
+      // Check update status if enabled
+      if (!statusRes.config || statusRes.config.check_for_updates !== false) {
+        fetchUpdateStatus(false);
+      }
     } catch (err) {
       console.warn("[LANShare] Failed to fetch state:", err);
     }
@@ -1285,6 +1316,123 @@
     }
   }
 
+  // ==========================================
+  // Software Updates
+  // ==========================================
+
+  function displayUpdateAlert(info) {
+    if (!info) return;
+
+    if (info.update_available) {
+      if (el.headerUpdatePill) {
+        el.headerUpdatePill.classList.remove("hidden");
+        if (el.headerUpdatePillText) {
+          el.headerUpdatePillText.textContent = info.latest_version
+            ? `UPDATE AVAILABLE (${info.latest_version})`
+            : "UPDATE AVAILABLE";
+        }
+      }
+      if (el.updateModalCurrentVer) {
+        el.updateModalCurrentVer.textContent = info.current_version ? `v${info.current_version}` : "v1.0.0";
+      }
+      if (el.updateModalLatestVer) {
+        el.updateModalLatestVer.textContent = info.latest_version
+          ? (info.latest_version.startsWith("v") ? info.latest_version : `v${info.latest_version}`)
+          : "v...";
+      }
+      if (el.updateModalNotes) {
+        el.updateModalNotes.textContent = info.release_notes || "A new update is ready for LANShare. Click Install Update Now to automatically apply.";
+      }
+      if (el.updateModalGithubLink && info.release_url) {
+        el.updateModalGithubLink.href = info.release_url;
+      }
+      if (el.updateStatusBadge) {
+        el.updateStatusBadge.textContent = `${info.latest_version} available`;
+        el.updateStatusBadge.style.color = "var(--accent-red)";
+      }
+    } else {
+      if (el.headerUpdatePill) {
+        el.headerUpdatePill.classList.add("hidden");
+      }
+      if (el.updateStatusBadge) {
+        el.updateStatusBadge.textContent = `Up to date (v${info.current_version || "1.0.0"})`;
+        el.updateStatusBadge.style.color = "var(--accent-emerald)";
+      }
+    }
+  }
+
+  async function fetchUpdateStatus(force = false) {
+    try {
+      if (force && el.btnCheckUpdatesNow) {
+        el.btnCheckUpdatesNow.disabled = true;
+        if (el.updateStatusBadge) {
+          el.updateStatusBadge.textContent = "Checking...";
+          el.updateStatusBadge.style.color = "var(--text-muted)";
+        }
+      }
+
+      const url = force ? "/api/updates/check" : "/api/updates/status";
+      const method = force ? "POST" : "GET";
+      const res = await fetch(url, { method });
+      const data = await res.json();
+
+      displayUpdateAlert(data);
+
+      if (force) {
+        if (data.update_available) {
+          showToast(`Update ${data.latest_version} is available!`, "info");
+          if (el.updateModal) el.updateModal.classList.add("active");
+        } else if (data.error) {
+          showToast(`Update check: ${data.error}`, "warning");
+        } else {
+          showToast(`LANShare is up to date! (v${data.current_version || "1.0.0"})`, "success");
+        }
+      }
+    } catch (err) {
+      console.warn("[LANShare] Update check failed:", err);
+      if (force) {
+        showToast("Could not contact update server", "error");
+        if (el.updateStatusBadge) {
+          el.updateStatusBadge.textContent = "Check failed";
+          el.updateStatusBadge.style.color = "var(--accent-red)";
+        }
+      }
+    } finally {
+      if (force && el.btnCheckUpdatesNow) {
+        el.btnCheckUpdatesNow.disabled = false;
+      }
+    }
+  }
+
+  async function applyUpdateNow() {
+    try {
+      if (el.btnApplyUpdateNow) {
+        el.btnApplyUpdateNow.disabled = true;
+        el.btnApplyUpdateNow.textContent = "LAUNCHING UPDATER...";
+      }
+
+      const res = await fetch("/api/updates/apply", { method: "POST" });
+      const data = await res.json();
+
+      if (res.ok) {
+        showToast(data.message || "LANShare Updater has been launched!", "success");
+        if (el.updateModal) el.updateModal.classList.remove("active");
+      } else {
+        showToast(data.detail || "Failed to trigger update launcher", "error");
+        if (el.btnApplyUpdateNow) {
+          el.btnApplyUpdateNow.disabled = false;
+          el.btnApplyUpdateNow.textContent = "INSTALL UPDATE NOW";
+        }
+      }
+    } catch (err) {
+      showToast("Error triggering updater: " + err.message, "error");
+      if (el.btnApplyUpdateNow) {
+        el.btnApplyUpdateNow.disabled = false;
+        el.btnApplyUpdateNow.textContent = "INSTALL UPDATE NOW";
+      }
+    }
+  }
+
   function setupModals() {
     // Close modal buttons
     document.querySelectorAll(".btn-close-modal").forEach(btn => {
@@ -1363,7 +1511,8 @@
       const payload = {
         retention_hours: parseInt(el.settingRetention.value, 10),
         max_file_size_mb: parseInt(el.settingMaxFileSize.value, 10),
-        theme: el.settingTheme.value
+        theme: el.settingTheme.value,
+        check_for_updates: el.settingCheckUpdates ? el.settingCheckUpdates.checked : true
       };
       if (el.settingPin.value) {
         payload.pin = el.settingPin.value;
@@ -1381,6 +1530,21 @@
         showToast("Failed to update settings", "error");
       }
     };
+
+    // Updates
+    if (el.headerUpdatePill) {
+      el.headerUpdatePill.onclick = () => {
+        if (el.updateModal) el.updateModal.classList.add("active");
+      };
+    }
+
+    if (el.btnCheckUpdatesNow) {
+      el.btnCheckUpdatesNow.onclick = () => fetchUpdateStatus(true);
+    }
+
+    if (el.btnApplyUpdateNow) {
+      el.btnApplyUpdateNow.onclick = applyUpdateNow;
+    }
 
     // Lightbox copy
     el.btnLightboxCopy.onclick = () => {

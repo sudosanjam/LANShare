@@ -41,6 +41,8 @@ class AppConfig(BaseModel):
     theme: str = Field(default="dark", description="Default UI theme (dark/light)")
     pin_enabled: bool = Field(default=False, description="Enable PIN authentication on LAN")
     pin_hash: str = Field(default="", description="SHA-256 hash of PIN")
+    check_for_updates: bool = Field(default=True, description="Check for new updates from GitHub on startup")
+    github_repo: str = Field(default="sudosanjam/LANShare", description="GitHub repository (owner/repo)")
 
     def max_file_size_bytes(self) -> int:
         return self.max_file_size_mb * 1024 * 1024

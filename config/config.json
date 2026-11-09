@@ -13,5 +13,7 @@
   "retention_hours": 24,
   "theme": "dark",
   "pin_enabled": false,
-  "pin_hash": ""
+  "pin_hash": "",
+  "check_for_updates": true,
+  "github_repo": "sudosanjam/LANShare"
 }

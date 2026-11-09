@@ -74,9 +74,14 @@ LANShare/
 │   ├── firewall.ps1             # Windows Firewall Private LAN rule helper
 │   └── uninstall.ps1            # Safe uninstaller
 │
+├── Setup.exe                    # Native Windows setup executable with application icon
+├── LANShare.exe                 # Native Windows launcher executable with application icon
+├── Update.exe                   # Native Windows updater executable with application icon
+├── lanshare.cmd                 # Universal Windows Command / Terminal CLI
 ├── lanshare.ps1                 # Unified PowerShell CLI
-├── setup.bat                    # One-click Windows setup launcher
+├── setup.bat                    # One-click Windows setup launcher (auto-unblocks scripts)
 ├── start.bat                    # One-click background start launcher
+├── update.bat                   # One-click GitHub updater script
 ├── stop.bat                     # One-click stop launcher
 ├── status.bat                   # One-click status launcher
 ├── uninstall.bat                # One-click uninstall launcher
@@ -89,26 +94,34 @@ LANShare/
 ## 3. Requirements
 
 * **Operating System**: Windows 10 / 11 (or Server)
-* **Python**: Python 3.8+ (Available in `PATH` or installable via `winget install Python.Python.3.11`)
+* **Python**: Python 3.8+ (Automatically installed if not found)
 * **Network**: Connected to a local Wi-Fi or Ethernet network (Private network profile recommended)
 
 ---
 
-## 4. Quick Start (Single-Command Setup & Run)
+## 4. Quick Start (Zero-Friction One-Click Setup & Run)
 
 ### First-Time Setup
-Run setup once per Windows installation:
-```powershell
-.\lanshare.ps1 setup
+Simply download the ZIP from GitHub, extract it anywhere, and:
+* **Double-click `Setup.exe`** (has the retro LANShare icon, just like a game installer!), or
+* **Double-click `setup.bat`**, or
+* In Command Prompt / PowerShell:
+```cmd
+lanshare setup
 ```
-*or double-click `setup.bat`.*
+*(No manual `Set-ExecutionPolicy` or allowing scripts needed; setup automatically handles unblocking and execution permissions!)*
 
-### Starting LANShare
-Start the server in the background:
-```powershell
-.\lanshare.ps1 start
-```
-*or double-click `start.bat`.*
+Setup will:
+1. Detect or silently install Python 3.11 if not present.
+2. Build an isolated virtual environment and install dependencies.
+3. Configure Windows Firewall for Private LAN sharing.
+4. Create **Desktop**, **Start Menu**, and **Browser shortcuts** with the custom LANShare icon.
+5. Immediately launch LANShare and open your default browser to `http://127.0.0.1:8080`!
+
+### Starting LANShare Anytime
+* Double-click **`LANShare.exe`** (or the Desktop shortcut `LANShare`), or
+* Double-click **`start.bat`**, or
+* In Terminal / CMD: `lanshare start`
 
 Output:
 ```text
@@ -141,6 +154,16 @@ The shell returns immediately and LANShare continues running silently in the bac
 ### Restarting LANShare
 ```powershell
 .\lanshare.ps1 restart
+```
+
+### Checking for & Applying Updates
+LANShare includes an automated updater that scans GitHub for new versions:
+* **Non-Intrusive Notification**: Whenever LANShare launches, it scans GitHub in the background. If a new version or commit is detected, a subtle indicator pill appears in the web interface header. Clicking it opens full release notes and a one-click "INSTALL UPDATE NOW" action.
+* **Turn On/Off in Settings**: In the web UI Settings modal, toggle **"Check for Updates on Startup"** on or off to suit your preferences.
+* **Manual One-Click Update**: Double-click **`Update.exe`** (or **`update.bat`**) anytime to scan GitHub, download updates, refresh dependencies, migrate database schema, and restart LANShare while preserving all your shared files and settings.
+* Or from terminal:
+```cmd
+lanshare update
 ```
 
 ### Clearing / Purging All Previous Data
