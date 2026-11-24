@@ -380,12 +380,14 @@ if ($cscPath) {
     $setupExe = Join-Path $ProjectRoot "Setup.exe"
     $appExe = Join-Path $ProjectRoot "LANShare.exe"
     $updateExe = Join-Path $ProjectRoot "Update.exe"
+    $setupIcon = if (Test-Path (Join-Path $ProjectRoot "assets\setup.ico")) { Join-Path $ProjectRoot "assets\setup.ico" } else { $IconFile }
+    $updateIcon = if (Test-Path (Join-Path $ProjectRoot "assets\update.ico")) { Join-Path $ProjectRoot "assets\update.ico" } else { $IconFile }
 
     if (Test-Path $setupCs) {
         try {
-            & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:"$setupExe" "$setupCs" 2>$null
+            & "$cscPath" /nologo /target:winexe /win32icon:"$setupIcon" /out:"$setupExe" "$setupCs" 2>$null
             if (Test-Path $setupExe) {
-                Write-Host "Setup.exe ready with embedded application icon." -ForegroundColor Green
+                Write-Host "Setup.exe ready with embedded installer icon." -ForegroundColor Green
             }
         } catch {}
     }
@@ -399,9 +401,9 @@ if ($cscPath) {
     }
     if (Test-Path $updateCs) {
         try {
-            & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:"$updateExe" "$updateCs" 2>$null
+            & "$cscPath" /nologo /target:winexe /win32icon:"$updateIcon" /out:"$updateExe" "$updateCs" 2>$null
             if (Test-Path $updateExe) {
-                Write-Host "Update.exe ready with embedded application icon." -ForegroundColor Green
+                Write-Host "Update.exe ready with embedded updater icon." -ForegroundColor Green
             }
         } catch {}
     }

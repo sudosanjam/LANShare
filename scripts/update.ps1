@@ -229,21 +229,23 @@ foreach ($c in $cscCandidate) {
 }
 
 $IconFile = Join-Path $ProjectRoot "assets\icon.ico"
+$SetupIcon = if (Test-Path (Join-Path $ProjectRoot "assets\setup.ico")) { Join-Path $ProjectRoot "assets\setup.ico" } else { $IconFile }
+$UpdateIcon = if (Test-Path (Join-Path $ProjectRoot "assets\update.ico")) { Join-Path $ProjectRoot "assets\update.ico" } else { $IconFile }
 if ($cscPath -and (Test-Path $IconFile)) {
     $setupCs = Join-Path $PSScriptRoot "SetupLauncher.cs"
     $appCs = Join-Path $PSScriptRoot "AppLauncher.cs"
     $updateCs = Join-Path $PSScriptRoot "UpdateLauncher.cs"
 
     if (Test-Path $setupCs) {
-        & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:(Join-Path $ProjectRoot "Setup.exe") "$setupCs" 2>$null
+        & "$cscPath" /nologo /target:winexe /win32icon:"$SetupIcon" /out:(Join-Path $ProjectRoot "Setup.exe") "$setupCs" 2>$null
     }
     if (Test-Path $appCs) {
         & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:(Join-Path $ProjectRoot "LANShare.exe") "$appCs" 2>$null
     }
     if (Test-Path $updateCs) {
-        & "$cscPath" /nologo /target:winexe /win32icon:"$IconFile" /out:(Join-Path $ProjectRoot "Update.exe") "$updateCs" 2>$null
+        & "$cscPath" /nologo /target:winexe /win32icon:"$UpdateIcon" /out:(Join-Path $ProjectRoot "Update.exe") "$updateCs" 2>$null
     }
-    Write-Host "Native launchers compiled with embedded application icon." -ForegroundColor Green
+    Write-Host "Native launchers compiled with embedded icons." -ForegroundColor Green
 }
 
 Write-Host "`n============================================================" -ForegroundColor Green

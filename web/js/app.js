@@ -417,7 +417,11 @@
         break;
 
       case "settings_updated":
-        if (data.theme) document.documentElement.setAttribute("data-theme", data.theme);
+        if (data.theme) {
+          document.documentElement.setAttribute("data-theme", data.theme);
+          localStorage.setItem("lanshare_theme", data.theme);
+          if (el.settingTheme) el.settingTheme.value = data.theme;
+        }
         if (data.check_for_updates !== undefined && el.settingCheckUpdates) {
           el.settingCheckUpdates.checked = !!data.check_for_updates;
         }
@@ -443,7 +447,14 @@
       if (statusRes.config) {
         if (statusRes.config.theme) {
           document.documentElement.setAttribute("data-theme", statusRes.config.theme);
-          el.settingTheme.value = statusRes.config.theme;
+          localStorage.setItem("lanshare_theme", statusRes.config.theme);
+          if (el.settingTheme) el.settingTheme.value = statusRes.config.theme;
+        }
+        if (statusRes.config.retention_hours !== undefined && el.settingRetention) {
+          el.settingRetention.value = statusRes.config.retention_hours;
+        }
+        if (statusRes.config.max_file_size_mb !== undefined && el.settingMaxFileSize) {
+          el.settingMaxFileSize.value = statusRes.config.max_file_size_mb;
         }
         if (statusRes.config.check_for_updates !== undefined && el.settingCheckUpdates) {
           el.settingCheckUpdates.checked = !!statusRes.config.check_for_updates;
@@ -1461,7 +1472,11 @@
     };
 
     // Settings modal
-    el.btnOpenSettings.onclick = () => el.settingsModal.classList.add("active");
+    el.btnOpenSettings.onclick = () => {
+      const currentTheme = document.documentElement.getAttribute("data-theme") || localStorage.getItem("lanshare_theme") || "dark";
+      if (el.settingTheme) el.settingTheme.value = currentTheme;
+      el.settingsModal.classList.add("active");
+    };
 
     // Open purge confirmation modal from settings
     if (el.btnOpenPurgeModal) {
@@ -1524,6 +1539,7 @@
           body: JSON.stringify(payload)
         });
         document.documentElement.setAttribute("data-theme", payload.theme);
+        localStorage.setItem("lanshare_theme", payload.theme);
         showToast("Settings updated", "success");
         el.settingsModal.classList.remove("active");
       } catch {
@@ -1592,6 +1608,11 @@
   // ==========================================
 
   function init() {
+    const savedTheme = localStorage.getItem("lanshare_theme");
+    if (savedTheme) {
+      document.documentElement.setAttribute("data-theme", savedTheme);
+      if (el.settingTheme) el.settingTheme.value = savedTheme;
+    }
     setupDragAndDrop();
     setupGlobalPaste();
     setupSearchAndTabs();

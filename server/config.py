@@ -38,7 +38,7 @@ class AppConfig(BaseModel):
     auto_open_browser: bool = Field(default=False, description="Open default browser on start")
     max_file_size_mb: int = Field(default=2048, ge=1, le=102400, description="Max upload size in MB")
     retention_hours: int = Field(default=24, ge=0, description="Auto-cleanup retention in hours (0 = never)")
-    theme: str = Field(default="dark", description="Default UI theme (dark/light)")
+    theme: str = Field(default="dark", description="Default UI theme (dark/emerald/sapphire/amethyst/amber/light)")
     pin_enabled: bool = Field(default=False, description="Enable PIN authentication on LAN")
     pin_hash: str = Field(default="", description="SHA-256 hash of PIN")
     check_for_updates: bool = Field(default=True, description="Check for new updates from GitHub on startup")

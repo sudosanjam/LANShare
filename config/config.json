@@ -11,7 +11,7 @@
   "auto_open_browser": true,
   "max_file_size_mb": 4096,
   "retention_hours": 24,
-  "theme": "dark",
+  "theme": "sapphire",
   "pin_enabled": false,
   "pin_hash": "",
   "check_for_updates": true,
