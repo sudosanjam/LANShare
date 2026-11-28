@@ -69,7 +69,7 @@ if ($IsRunning) {
         Write-Host "Stale PID file detected ($targetPid)." -ForegroundColor Yellow
     }
     Write-Host "`nTo start LANShare, run:"
-    Write-Host "  .\lanshare.ps1 start" -ForegroundColor Cyan
+    Write-Host "  LANShare.exe (or .\scripts\lanshare.ps1 start)" -ForegroundColor Cyan
 }
 
 Write-Host ""

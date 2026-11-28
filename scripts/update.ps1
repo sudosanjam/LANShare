@@ -206,7 +206,8 @@ if ($updateMethod -eq "git") {
 Write-Host "`n[3/4] Updating dependencies and database schema..." -ForegroundColor Yellow
 $VenvPython = Get-VenvPython
 if ($VenvPython) {
-    $reqFile = Join-Path $ProjectRoot "requirements.txt"
+    $reqFile = Join-Path $PSScriptRoot "requirements.txt"
+    if (-not (Test-Path $reqFile)) { $reqFile = Join-Path $ProjectRoot "requirements.txt" }
     if (Test-Path $reqFile) {
         Write-Host "Refreshing Python packages..."
         & "$VenvPython" -m pip install --quiet --upgrade -r $reqFile

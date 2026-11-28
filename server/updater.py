@@ -226,7 +226,7 @@ async def trigger_update_process() -> bool:
     Launch the standalone updater in an interactive detached window.
     """
     update_exe = PROJECT_ROOT / "Update.exe"
-    update_bat = PROJECT_ROOT / "update.bat"
+    update_bat = PROJECT_ROOT / "scripts" / "update.bat"
 
     target_exe = None
     args = []

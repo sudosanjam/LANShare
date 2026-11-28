@@ -67,27 +67,28 @@ LANShare/
 ├── logs/                        # Server Operational Logs
 │   └── server.log               # Rotating server logs
 │
-├── scripts/                     # Management Scripts
+├── scripts/                     # Management, CLI & Batch Scripts
 │   ├── install.ps1              # Environment & dependency setup
 │   ├── start.ps1                # Background process launcher & PID tracker
 │   ├── stop.ps1                 # Safe process terminator
 │   ├── status.ps1               # Health inspector
+│   ├── update.ps1               # GitHub updater script
 │   ├── detect-ip.ps1            # LAN IPv4 detection
 │   ├── firewall.ps1             # Windows Firewall Private LAN rule helper
-│   └── uninstall.ps1            # Safe uninstaller
+│   ├── uninstall.ps1            # Safe uninstaller
+│   ├── lanshare.cmd             # Universal Windows Command / Terminal CLI
+│   ├── lanshare.ps1             # Unified PowerShell CLI
+│   ├── setup.bat                # Batch setup launcher
+│   ├── start.bat                # Batch start launcher
+│   ├── update.bat               # Batch updater launcher
+│   ├── stop.bat                 # Batch stop launcher
+│   ├── status.bat               # Batch status launcher
+│   ├── uninstall.bat            # Batch uninstall launcher
+│   └── requirements.txt         # Python dependencies
 │
-├── Setup.exe                    # Native Windows setup executable with application icon
+├── Setup.exe                    # Native Windows setup executable with installer icon
 ├── LANShare.exe                 # Native Windows launcher executable with application icon
-├── Update.exe                   # Native Windows updater executable with application icon
-├── lanshare.cmd                 # Universal Windows Command / Terminal CLI
-├── lanshare.ps1                 # Unified PowerShell CLI
-├── setup.bat                    # One-click Windows setup launcher (auto-unblocks scripts)
-├── start.bat                    # One-click background start launcher
-├── update.bat                   # One-click GitHub updater script
-├── stop.bat                     # One-click stop launcher
-├── status.bat                   # One-click status launcher
-├── uninstall.bat                # One-click uninstall launcher
-├── requirements.txt             # Python dependencies
+├── Update.exe                   # Native Windows updater executable with updater icon
 └── README.md                    # This document
 ```
 
@@ -105,11 +106,11 @@ LANShare/
 
 ### First-Time Setup
 Simply download the ZIP from GitHub, extract it anywhere, and:
-* **Double-click `Setup.exe`** (has the retro LANShare icon, just like a game installer!), or
-* **Double-click `setup.bat`**, or
+* **Double-click `Setup.exe`** (has the retro installer icon, just like a game installer!), or
+* **Double-click `scripts\setup.bat`**, or
 * In Command Prompt / PowerShell:
 ```cmd
-lanshare setup
+scripts\lanshare setup
 ```
 *(No manual `Set-ExecutionPolicy` or allowing scripts needed; setup automatically handles unblocking and execution permissions!)*
 
@@ -122,8 +123,8 @@ Setup will:
 
 ### Starting LANShare Anytime
 * Double-click **`LANShare.exe`** (or the Desktop shortcut `LANShare`), or
-* Double-click **`start.bat`**, or
-* In Terminal / CMD: `lanshare start`
+* Double-click **`scripts\start.bat`**, or
+* In Terminal / CMD: `scripts\lanshare start`
 
 Output:
 ```text
@@ -143,35 +144,35 @@ The shell returns immediately and LANShare continues running silently in the bac
 
 ### Checking Server Status
 ```powershell
-.\lanshare.ps1 status
+.\scripts\lanshare.ps1 status
 ```
-*or double-click `status.bat`.*
+*or double-click `scripts\status.bat`.*
 
 ### Stopping LANShare
 ```powershell
-.\lanshare.ps1 stop
+.\scripts\lanshare.ps1 stop
 ```
-*or double-click `stop.bat`.*
+*or double-click `scripts\stop.bat`.*
 
 ### Restarting LANShare
 ```powershell
-.\lanshare.ps1 restart
+.\scripts\lanshare.ps1 restart
 ```
 
 ### Checking for & Applying Updates
 LANShare includes an automated updater that scans GitHub for new versions:
 * **Non-Intrusive Notification**: Whenever LANShare launches, it scans GitHub in the background. If a new version or commit is detected, a subtle indicator pill appears in the web interface header. Clicking it opens full release notes and a one-click "INSTALL UPDATE NOW" action.
 * **Turn On/Off in Settings**: In the web UI Settings modal, toggle **"Check for Updates on Startup"** on or off to suit your preferences.
-* **Manual One-Click Update**: Double-click **`Update.exe`** (or **`update.bat`**) anytime to scan GitHub, download updates, refresh dependencies, migrate database schema, and restart LANShare while preserving all your shared files and settings.
+* **Manual One-Click Update**: Double-click **`Update.exe`** (or **`scripts\update.bat`**) anytime to scan GitHub, download updates, refresh dependencies, migrate database schema, and restart LANShare while preserving all your shared files and settings.
 * Or from terminal:
 ```cmd
-lanshare update
+scripts\lanshare update
 ```
 
 ### Clearing / Purging All Previous Data
 To permanently wipe previous shared texts, files, images, and clipboard data:
 ```powershell
-.\lanshare.ps1 purge
+.\scripts\lanshare.ps1 purge
 ```
 *(Or use the **"CLEAR ALL PREVIOUS DATA"** button in the Web UI Settings modal).*
 

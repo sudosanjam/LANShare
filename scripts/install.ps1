@@ -212,7 +212,8 @@ if ($recreateVenv) {
 
 # 3. Install Dependencies
 Write-Host "`n[3/8] Installing dependencies from requirements.txt..." -ForegroundColor Yellow
-$ReqFile = Join-Path $ProjectRoot "requirements.txt"
+$ReqFile = Join-Path $PSScriptRoot "requirements.txt"
+if (-not (Test-Path $ReqFile)) { $ReqFile = Join-Path $ProjectRoot "requirements.txt" }
 if (Test-Path $ReqFile) {
     & "$VenvPython" -m pip install --quiet --upgrade pip
     & "$VenvPython" -m pip install --quiet -r $ReqFile
@@ -296,10 +297,10 @@ $StartMenuDir = [Environment]::GetFolderPath("Programs")
 try {
     $wsh = New-Object -ComObject WScript.Shell
 
-    # Target executable: prefer LANShare.exe if present, else start.bat
+    # Target executable: prefer LANShare.exe if present, else scripts\start.bat
     $targetExe = Join-Path $ProjectRoot "LANShare.exe"
     if (-not (Test-Path $targetExe)) {
-        $targetExe = Join-Path $ProjectRoot "start.bat"
+        $targetExe = Join-Path $PSScriptRoot "start.bat"
     }
 
     # 1. Desktop Application Shortcut (.lnk)
@@ -420,6 +421,6 @@ Write-Host "============================================================" -Foreg
 Write-Host "`nYou can start LANShare right now with a single click:"
 Write-Host "  LANShare.exe (Recommended desktop launcher with icon)" -ForegroundColor Cyan
 Write-Host "  Desktop shortcut 'LANShare'" -ForegroundColor Cyan
-Write-Host "  start.bat`n" -ForegroundColor Cyan
+Write-Host "  scripts\start.bat`n" -ForegroundColor Cyan
 Write-Host "Local URL: http://127.0.0.1:8080"
 Write-Host "LAN URL:   http://${LanIp}:8080`n"

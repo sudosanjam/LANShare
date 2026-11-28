@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo ============================================================
 echo                 LANShare Setup ^& Installer
@@ -8,13 +8,13 @@ echo ============================================================
 echo:
 
 :: Automatically unblock scripts extracted from zip (strips Zone.Identifier)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Path '%~dp0' -Recurse -Include *.ps1,*.bat,*.exe,*.ico -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue" 2>nul
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -Path '%~dp0..' -Recurse -Include *.ps1,*.bat,*.exe,*.ico -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue" 2>nul
 
 :: Automatically allow scripts for CurrentUser without needing Administrator elevation
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction SilentlyContinue" 2>nul
 
 :: Run installation script
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\install.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
 if errorlevel 1 (
     echo:
     echo ============================================================
@@ -33,7 +33,7 @@ echo:
 echo You can start LANShare anytime with:
 echo   - LANShare.exe (Desktop launcher with icon)
 echo   - Desktop shortcut "LANShare"
-echo   - start.bat
+echo   - scripts\start.bat
 echo ============================================================
 echo:
 
@@ -42,6 +42,6 @@ if /i "%START_NOW%"=="" set START_NOW=Y
 if /i "%START_NOW%"=="Y" (
     echo:
     echo Starting LANShare...
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" -OpenBrowser
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1" -OpenBrowser
 )
 endlocal

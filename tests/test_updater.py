@@ -77,9 +77,9 @@ def test_update_settings_toggle():
 
 
 def test_updater_files_exist():
-    """Verify Update.exe, update.bat, and scripts/update.ps1 are present."""
+    """Verify Update.exe, scripts/update.bat, and scripts/update.ps1 are present."""
     assert (PROJECT_ROOT / "Update.exe").exists()
-    assert (PROJECT_ROOT / "update.bat").exists()
+    assert (PROJECT_ROOT / "scripts" / "update.bat").exists()
     assert (PROJECT_ROOT / "scripts" / "update.ps1").exists()
     assert (PROJECT_ROOT / "scripts" / "UpdateLauncher.cs").exists()
 

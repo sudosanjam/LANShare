@@ -606,7 +606,7 @@ async def apply_update():
     """Launch the updater in an interactive background process."""
     launched = await trigger_update_process()
     if not launched:
-        raise HTTPException(status_code=500, detail="Could not trigger update launcher. Run Update.exe or update.bat manually.")
+        raise HTTPException(status_code=500, detail="Could not trigger update launcher. Run Update.exe or scripts\\update.bat manually.")
     return {"status": "launched", "message": "LANShare Updater has been launched."}
 
 

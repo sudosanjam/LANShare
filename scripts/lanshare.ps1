@@ -23,8 +23,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ProjectRoot = $PSScriptRoot
-$ScriptsDir = Join-Path $ProjectRoot "scripts"
+$ScriptsDir = $PSScriptRoot
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
 
 # Automatically unblock scripts in project if marked by Windows
 Get-ChildItem -Path $ProjectRoot -Recurse -Include *.ps1,*.bat -ErrorAction SilentlyContinue | ForEach-Object {
