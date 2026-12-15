@@ -9,6 +9,14 @@
 </p>
 
 ---
+## Screenshots
+
+<p align="center">
+  <img src="assets/lanshare-preview.jpg" alt="LANShare Web Interface" width="100%" />
+</p>
+
+---
+
 
 ## 1. Overview
 
